@@ -4,6 +4,10 @@ An open-source low-poly 3D rowing game for Android tablets and connected indoor 
 
 Row real and fictional waterways, race family ghost boats, complete daily/weekly/monthly challenges, unlock custom boats and trophies, and import community waterway packs.
 
+<p align="center">
+  <img src="docs/images/regatta-cockpit.jpg" alt="Crew Regatta Cockpit concept — close 3rd-person low-poly rowing HUD" width="840">
+</p>
+
 > **Work in progress.** Crew is under active development ahead of its first full release.
 
 ## Highlights
