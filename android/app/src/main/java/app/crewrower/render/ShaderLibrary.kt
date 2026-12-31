@@ -148,6 +148,32 @@ object ShaderLibrary {
         }
     """.trimIndent()
 
+    val WATERFALL_FRAGMENT = """
+        #version 300 es
+        precision mediump float;
+        in vec3 vNormal;
+        in vec3 vColor;
+        in vec3 vWorldPos;
+        uniform float uTime;
+        uniform vec3 uFoamColor;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        uniform vec3 uCamPos;
+        out vec4 fragColor;
+        void main() {
+            // Scroll bright foam streaks rapidly downward along world Y
+            float streak1 = 0.5 + 0.5 * sin(vWorldPos.y * 1.45 + uTime * 9.5 + vWorldPos.x * 0.8);
+            float streak2 = 0.5 + 0.5 * sin(vWorldPos.y * 2.6 + uTime * 14.0 - vWorldPos.z * 0.9);
+            float cascadeFoam = smoothstep(0.42, 0.88, streak1 * 0.65 + streak2 * 0.35);
+            // Extra churning mist at splash pool base
+            float poolPulse = (0.7 + 0.3 * sin(uTime * 7.0 + vWorldPos.x)) * smoothstep(3.2, 0.2, vWorldPos.y);
+            vec3 col = mix(vColor * 0.92, uFoamColor, clamp(cascadeFoam * 0.72 + poolPulse * 0.85, 0.0, 0.95));
+            float dist = length(vWorldPos - uCamPos);
+            float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.65));
+            fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 0.95)), 1.0);
+        }
+    """.trimIndent()
+
     val GHOST_FRAGMENT = """
         #version 300 es
         precision mediump float;

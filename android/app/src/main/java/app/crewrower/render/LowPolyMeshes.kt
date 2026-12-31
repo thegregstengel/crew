@@ -129,15 +129,63 @@ object LowPolyMeshes {
         return b.build()
     }
 
-    /** Compact complete ghost shell + silhouette rower for family ghost boats. */
-    fun buildGhostBoat(tint: ColorRgb): MeshData {
+    /** Complete ghost shell hull + seated rower silhouette (oars animated separately!). */
+    fun buildGhostBoatBody(tint: ColorRgb): MeshData {
         val b = MeshBuilder(512)
-        val hull = buildBoatHull(tint, tint, tint)
-        val rower = buildRowerUpperBody(tint, tint)
-        b.appendTransformed(hull, 0f, 0f, 0f)
-        b.appendTransformed(rower, 0f, 0.22f, 0.15f)
-        b.appendTransformed(buildOar(tint, 1f), 0.78f, 0.42f, -0.35f)
-        b.appendTransformed(buildOar(tint, -1f), -0.78f, 0.42f, -0.35f)
+        b.appendTransformed(buildBoatHull(tint, tint, tint), 0f, 0f, 0f)
+        b.appendTransformed(buildRowerUpperBody(tint, tint), 0f, 0.22f, 0.15f)
+        return b.build()
+    }
+
+    /** Fluffy low-poly faceted cloud cluster for drifting sky ambiance. */
+    fun buildCloudCluster(tint: ColorRgb = ColorRgb(0.96f, 0.98f, 1.0f)): MeshData {
+        val b = MeshBuilder(512)
+        val shade = ColorRgb(tint.r * 0.90f, tint.g * 0.92f, tint.b * 0.96f)
+        b.addBox(0f, 0f, 0f, 7.5f, 2.2f, 4.2f, shade, tint)
+        b.addBox(-5.2f, -0.6f, 0.8f, 4.8f, 1.6f, 3.2f, shade, tint)
+        b.addBox(5.6f, -0.5f, -0.6f, 4.6f, 1.7f, 3.1f, shade, tint)
+        b.addBox(0.8f, 1.8f, -0.4f, 4.2f, 1.5f, 2.8f, tint, tint)
+        return b.build()
+    }
+
+    /** Single stylized bird wing extending along +X (mirror with sideSign = -1 for left). */
+    fun buildBirdWing(sideSign: Float, color: ColorRgb = ColorRgb(0.16f, 0.20f, 0.26f)): MeshData {
+        val b = MeshBuilder(64)
+        b.addTriangle(
+            0f, 0f, -0.35f,
+            0f, 0f, 0.28f,
+            1.25f * sideSign, 0.08f, 0.05f,
+            color,
+        )
+        b.addTriangle(
+            0f, 0f, 0.28f,
+            0f, 0f, -0.35f,
+            1.25f * sideSign, 0.08f, 0.05f,
+            color,
+        )
+        return b.build()
+    }
+
+    /** Separated waterfall cliff backing (static terrain). */
+    fun buildWaterfallCliff(): MeshData {
+        val b = MeshBuilder(128)
+        val cliff = ColorRgb(0.36f, 0.41f, 0.46f)
+        b.addBox(0f, 12f, -2.5f, 6.5f, 12f, 2.2f, cliff)
+        return b.build()
+    }
+
+    /** Separated falling water ribbons & splash pool foam (rendered with animated cascade shader). */
+    fun buildWaterfallCascade(color: ColorRgb): MeshData {
+        val b = MeshBuilder(256)
+        val highlight = ColorRgb(
+            (color.r * 1.15f).coerceAtMost(1f),
+            (color.g * 1.15f).coerceAtMost(1f),
+            (color.b * 1.15f).coerceAtMost(1f),
+        )
+        val foam = ColorRgb(0.94f, 0.99f, 1f)
+        b.addBox(-1.6f, 11.5f, 0f, 1.7f, 11.5f, 0.45f, color, highlight)
+        b.addBox(2.2f, 10.5f, 0.2f, 1.3f, 10.5f, 0.4f, color, highlight)
+        b.addBox(0.2f, 0.8f, 1.1f, 4.8f, 0.9f, 1.8f, foam)
         return b.build()
     }
 

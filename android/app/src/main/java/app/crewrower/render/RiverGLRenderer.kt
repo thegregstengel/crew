@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 data class GhostRenderState(
@@ -53,10 +54,11 @@ data class RiverSceneState(
 )
 
 /**
- * OpenGL ES 3.0 renderer implementing the approved Layout #2B close-up 3rd-person
- * camera (starting right behind the seated rower looking forward out to the pointed bow),
- * 120 Hz handle-driven rower/oar animation, flowing low-poly river water, and glowing
- * family ghost boats with 2D screen-space label projection.
+ * OpenGL ES 3.0 renderer implementing Layout #2B close-up 3rd-person camera
+ * (starting right behind the seated rower looking forward out to the pointed bow),
+ * 120 Hz handle-driven rower/oar animation, 3D oar/bow splash particles, animated
+ * cascading waterfalls, drifting low-poly clouds, soaring flapping birds, and
+ * animated rowing family ghost shells with 2D screen-space label projection.
  */
 class RiverGLRenderer(
     private val pack: WaterwayPack,
@@ -66,11 +68,18 @@ class RiverGLRenderer(
     private val onGhostTagsProjected: (List<ProjectedGhostTag>) -> Unit,
 ) : GLSurfaceView.Renderer {
 
-    private data class ChunkGpu(val startM: Float, val endM: Float, val terrain: GpuMesh, val water: GpuMesh)
+    private data class ChunkGpu(
+        val startM: Float,
+        val endM: Float,
+        val terrain: GpuMesh,
+        val water: GpuMesh,
+        val waterfalls: GpuMesh,
+    )
 
     private var skyProg = 0
     private var lowPolyProg = 0
     private var waterProg = 0
+    private var waterfallProg = 0
     private var ghostProg = 0
     private var skyVbo = 0
 
@@ -79,8 +88,15 @@ class RiverGLRenderer(
     private var rowerBodyMesh: GpuMesh? = null
     private var leftOarMesh: GpuMesh? = null
     private var rightOarMesh: GpuMesh? = null
-    private var ghostBoatMesh: GpuMesh? = null
+    private var ghostBodyMesh: GpuMesh? = null
+    private var ghostLeftOarMesh: GpuMesh? = null
+    private var ghostRightOarMesh: GpuMesh? = null
+    private var cloudMesh: GpuMesh? = null
+    private var birdLeftWingMesh: GpuMesh? = null
+    private var birdRightWingMesh: GpuMesh? = null
     private var lastVisualSignature = ""
+
+    private val particles = SplashParticleSystem(150)
 
     private val projMatrix = FloatArray(16)
     private val viewMatrix = FloatArray(16)
@@ -89,8 +105,12 @@ class RiverGLRenderer(
     private val mvpMatrix = FloatArray(16)
 
     private var startTimeNs = System.nanoTime()
+    private var lastFrameNs = startTimeNs
     private var smoothedHandle = 0f
     private var smoothedWatts = 0f
+    private var prevStrokePhase = StrokePhase.Idle
+    private var splashEmitAccumSec = 0f
+    private var bowSprayAccumSec = 0f
     private var lastProjectionPostMs = 0L
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -102,9 +122,11 @@ class RiverGLRenderer(
         skyProg = ShaderLibrary.linkProgram(ShaderLibrary.SKY_VERTEX, ShaderLibrary.SKY_FRAGMENT)
         lowPolyProg = ShaderLibrary.linkProgram(ShaderLibrary.LOWPOLY_VERTEX, ShaderLibrary.LOWPOLY_FRAGMENT)
         waterProg = ShaderLibrary.linkProgram(ShaderLibrary.WATER_VERTEX, ShaderLibrary.WATER_FRAGMENT)
+        waterfallProg = ShaderLibrary.linkProgram(ShaderLibrary.LOWPOLY_VERTEX, ShaderLibrary.WATERFALL_FRAGMENT)
         ghostProg = ShaderLibrary.linkProgram(ShaderLibrary.LOWPOLY_VERTEX, ShaderLibrary.GHOST_FRAGMENT)
 
         skyVbo = uploadSkyQuad()
+        particles.initGpu()
 
         val cpuChunks = RiverWorldBuilder.buildChunks(pack, spline, repository)
         chunks = cpuChunks.map {
@@ -113,23 +135,42 @@ class RiverGLRenderer(
                 endM = it.endM,
                 terrain = GpuMesh.upload(it.terrainMesh),
                 water = GpuMesh.upload(it.waterMesh),
+                waterfalls = GpuMesh.upload(it.waterfallMesh),
             )
         }
-        ghostBoatMesh = GpuMesh.upload(LowPolyMeshes.buildGhostBoat(ColorRgb(0.24f, 0.90f, 0.98f)))
+
+        val ghostTint = ColorRgb(0.24f, 0.90f, 0.98f)
+        ghostBodyMesh = GpuMesh.upload(LowPolyMeshes.buildGhostBoatBody(ghostTint))
+        ghostRightOarMesh = GpuMesh.upload(LowPolyMeshes.buildOar(ghostTint, 1f))
+        ghostLeftOarMesh = GpuMesh.upload(LowPolyMeshes.buildOar(ghostTint, -1f))
+
+        val cloudTint = ColorRgb(
+            (0.75f + pack.sky.horizon.r * 0.25f).coerceAtMost(1f),
+            (0.75f + pack.sky.horizon.g * 0.25f).coerceAtMost(1f),
+            (0.75f + pack.sky.horizon.b * 0.25f).coerceAtMost(1f),
+        )
+        cloudMesh = GpuMesh.upload(LowPolyMeshes.buildCloudCluster(cloudTint))
+        birdRightWingMesh = GpuMesh.upload(LowPolyMeshes.buildBirdWing(1f))
+        birdLeftWingMesh = GpuMesh.upload(LowPolyMeshes.buildBirdWing(-1f))
+
         rebuildPlayerMeshesIfNeeded(stateRef.get())
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
-        Matrix.perspectiveM(projMatrix, 0, 56f, aspect, 0.2f, 520f)
+        Matrix.perspectiveM(projMatrix, 0, 56f, aspect, 0.2f, 540f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
         val state = stateRef.get()
         rebuildPlayerMeshesIfNeeded(state)
 
-        val timeSec = (System.nanoTime() - startTimeNs) / 1_000_000_000f
+        val nowNs = System.nanoTime()
+        val dtSec = ((nowNs - lastFrameNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+        lastFrameNs = nowNs
+        val timeSec = (nowNs - startTimeNs) / 1_000_000_000f
+
         smoothedHandle += (state.handlePositionNorm - smoothedHandle) * 0.35f
         smoothedWatts += (state.instantWatts - smoothedWatts) * 0.18f
 
@@ -159,6 +200,9 @@ class RiverGLRenderer(
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, lookX, lookY, lookZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
+        val minVisible = state.distanceMeters - 60f
+        val maxVisible = state.distanceMeters + 460f
+
         // 3. Draw visible low-poly terrain & landmark chunks
         GLES30.glUseProgram(lowPolyProg)
         bindCommonLighting(lowPolyProg, camX, camY, camZ)
@@ -166,15 +210,18 @@ class RiverGLRenderer(
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowPolyProg, "uModel"), 1, false, modelMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowPolyProg, "uMvp"), 1, false, mvpMatrix, 0)
-
-        val minVisible = state.distanceMeters - 60f
-        val maxVisible = state.distanceMeters + 460f
         for (chunk in chunks) {
             if (chunk.endM < minVisible || chunk.startM > maxVisible) continue
             chunk.terrain.draw()
         }
 
-        // 4. Draw animated flowing river water
+        // 4. Draw drifting low-poly clouds and soaring flapping birds
+        drawCloudsAndBirds(boatX, boatZ, timeSec)
+
+        // 5. Draw animated cascading waterfalls
+        drawWaterfalls(minVisible, maxVisible, timeSec, camX, camY, camZ)
+
+        // 6. Draw animated flowing river water
         GLES30.glUseProgram(waterProg)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(waterProg, "uMvp"), 1, false, vpMatrix, 0)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(waterProg, "uTime"), timeSec)
@@ -201,10 +248,13 @@ class RiverGLRenderer(
             chunk.water.draw()
         }
 
-        // 5. Draw player shell, leaning rower, and 120 Hz handle-driven oars
+        // 7. Draw player shell, leaning rower, and 120 Hz handle-driven oars
         drawPlayerBoat(boatX, bobY, boatZ, sample.headingRad, state, camX, camY, camZ)
 
-        // 6. Draw translucent glowing family ghost boats + project HUD tags
+        // 8. Spawn & draw 3D oar-blade splashes and bow spray particles
+        updateAndDrawParticles(boatX, boatZ, sample.headingRad, state, dtSec, camX, camY, camZ)
+
+        // 9. Draw translucent glowing rowing family ghost boats + project HUD tags
         drawGhostBoats(state, timeSec, camX, camY, camZ)
     }
 
@@ -222,6 +272,78 @@ class RiverGLRenderer(
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glDepthMask(true)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+    }
+
+    private fun drawWaterfalls(
+        minVisible: Float,
+        maxVisible: Float,
+        timeSec: Float,
+        camX: Float,
+        camY: Float,
+        camZ: Float,
+    ) {
+        GLES30.glUseProgram(waterfallProg)
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(waterfallProg, "uModel"), 1, false, modelMatrix, 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(waterfallProg, "uMvp"), 1, false, mvpMatrix, 0)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(waterfallProg, "uTime"), timeSec)
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(waterfallProg, "uFoamColor"), pack.water.foam.r, pack.water.foam.g, pack.water.foam.b)
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(waterfallProg, "uFogColor"), pack.sky.fog.r, pack.sky.fog.g, pack.sky.fog.b)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(waterfallProg, "uFogDensity"), pack.sky.fogDensity)
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(waterfallProg, "uCamPos"), camX, camY, camZ)
+        for (chunk in chunks) {
+            if (chunk.endM < minVisible || chunk.startM > maxVisible) continue
+            if (chunk.waterfalls.vertexCount > 0) {
+                chunk.waterfalls.draw()
+            }
+        }
+    }
+
+    private fun drawCloudsAndBirds(boatX: Float, boatZ: Float, timeSec: Float) {
+        // Drifting low-poly clouds spread across the valley ahead
+        val cloudSpan = 420f
+        for (i in 0 until 12) {
+            val zSlot = ((i * 37f + timeSec * 1.2f) % cloudSpan)
+            val cz = boatZ - 55f - zSlot
+            val lateralBase = ((i * 53 % 170) - 85).toFloat()
+            val cx = boatX + lateralBase + sin(timeSec * 0.08f + i) * 14f
+            val cy = 58f + (i % 4) * 9.5f
+            val scale = 0.85f + (i % 3) * 0.35f
+
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, cx, cy, cz)
+            Matrix.scaleM(modelMatrix, 0, scale, scale * 0.8f, scale)
+            drawWithModel(lowPolyProg, cloudMesh)
+        }
+
+        // Soaring flapping low-poly bird flocks circling above the river
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+        for (b in 0 until 6) {
+            val flockCenterZ = boatZ - 75f - (b / 3) * 85f
+            val orbitAngle = timeSec * (0.42f + (b % 3) * 0.06f) + b * 1.15f
+            val radius = 18f + (b % 3) * 6f
+            val bx = boatX + cos(orbitAngle) * radius
+            val bz = flockCenterZ + sin(orbitAngle) * radius
+            val by = 24f + (b % 3) * 4.5f + sin(timeSec * 1.6f + b) * 1.8f
+            val headingDeg = -Math.toDegrees(orbitAngle.toDouble()).toFloat()
+            val flapDeg = sin(timeSec * 8.5f + b * 1.7f) * 34f
+
+            // Right wing
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, bx, by, bz)
+            Matrix.rotateM(modelMatrix, 0, headingDeg, 0f, 1f, 0f)
+            Matrix.rotateM(modelMatrix, 0, flapDeg, 0f, 0f, 1f)
+            drawWithModel(lowPolyProg, birdRightWingMesh)
+
+            // Left wing
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, bx, by, bz)
+            Matrix.rotateM(modelMatrix, 0, headingDeg, 0f, 1f, 0f)
+            Matrix.rotateM(modelMatrix, 0, -flapDeg, 0f, 0f, 1f)
+            drawWithModel(lowPolyProg, birdLeftWingMesh)
+        }
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
     }
 
     private fun drawPlayerBoat(
@@ -277,6 +399,80 @@ class RiverGLRenderer(
         drawWithModel(lowPolyProg, leftOarMesh)
     }
 
+    private fun updateAndDrawParticles(
+        boatX: Float,
+        boatZ: Float,
+        headingRad: Float,
+        state: RiverSceneState,
+        dtSec: Float,
+        camX: Float,
+        camY: Float,
+        camZ: Float,
+    ) {
+        val cosH = cos(headingRad)
+        val sinH = sin(headingRad)
+        val sweepRad = Math.toRadians((-28f + smoothedHandle * 56f).toDouble()).toFloat()
+        val oarReach = 2.05f
+
+        // Compute world coordinates of left & right oar blade tips
+        val rightLocalX = 0.78f + cos(sweepRad) * oarReach
+        val rightLocalZ = -0.35f - sin(sweepRad) * oarReach
+        val leftLocalX = -0.78f - cos(sweepRad) * oarReach
+        val leftLocalZ = -0.35f - sin(sweepRad) * oarReach
+
+        val rx = boatX + rightLocalX * cosH - rightLocalZ * sinH
+        val rz = boatZ + rightLocalX * sinH + rightLocalZ * cosH
+        val lx = boatX + leftLocalX * cosH - leftLocalZ * sinH
+        val lz = boatZ + leftLocalX * sinH + leftLocalZ * cosH
+
+        val powerScale = (0.7f + smoothedWatts / 220f).coerceIn(0.6f, 2.0f)
+
+        // Catch entry burst (moment blades drop into the water!)
+        if (state.strokePhase == StrokePhase.Drive && prevStrokePhase != StrokePhase.Drive) {
+            particles.spawnBurst(rx, 0.08f, rz, 7, 1.8f * powerScale, 2.4f * powerScale, pack.water.foam, 0.14f)
+            particles.spawnBurst(lx, 0.08f, lz, 7, 1.8f * powerScale, 2.4f * powerScale, pack.water.foam, 0.14f)
+        }
+        prevStrokePhase = state.strokePhase
+
+        // Continuous drive spray off both blades while pulling hard
+        if (state.strokePhase == StrokePhase.Drive && state.boatSpeedMps > 0.5f) {
+            splashEmitAccumSec += dtSec
+            if (splashEmitAccumSec >= 0.065f) {
+                splashEmitAccumSec = 0f
+                particles.spawnBurst(rx, 0.06f, rz, 2, 1.3f * powerScale, 1.7f * powerScale, pack.water.foam, 0.11f)
+                particles.spawnBurst(lx, 0.06f, lz, 2, 1.3f * powerScale, 1.7f * powerScale, pack.water.foam, 0.11f)
+            }
+        }
+
+        // Bow wave spray when moving fast or cutting through rapids
+        if (state.boatSpeedMps > 2.2f || state.inRapids) {
+            bowSprayAccumSec += dtSec
+            val interval = if (state.inRapids) 0.055f else 0.11f
+            if (bowSprayAccumSec >= interval) {
+                bowSprayAccumSec = 0f
+                val bowX = boatX + 4.1f * sinH
+                val bowZ = boatZ - 4.1f * cosH
+                particles.spawnBurst(
+                    bowX, 0.14f, bowZ,
+                    if (state.inRapids) 3 else 1,
+                    1.6f, if (state.inRapids) 2.2f else 1.4f,
+                    pack.water.foam, 0.10f,
+                )
+            }
+        }
+
+        particles.update(dtSec)
+        if (particles.activeCount > 0) {
+            GLES30.glUseProgram(lowPolyProg)
+            bindCommonLighting(lowPolyProg, camX, camY, camZ)
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+            GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowPolyProg, "uModel"), 1, false, modelMatrix, 0)
+            GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowPolyProg, "uMvp"), 1, false, mvpMatrix, 0)
+            particles.uploadAndDraw()
+        }
+    }
+
     private fun drawGhostBoats(
         state: RiverSceneState,
         timeSec: Float,
@@ -310,10 +506,32 @@ class RiverGLRenderer(
             val gy = 0.08f + sin(timeSec * 2.5f + g.id) * 0.04f
             val yawDeg = -Math.toDegrees(s.headingRad.toDouble()).toFloat()
 
+            // Ghost shell & silhouette body
             Matrix.setIdentityM(modelMatrix, 0)
             Matrix.translateM(modelMatrix, 0, gx, gy, gz)
             Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
-            drawWithModel(ghostProg, ghostBoatMesh)
+            drawWithModel(ghostProg, ghostBodyMesh)
+
+            // Rhythmic animated rowing oars on every ghost shell!
+            val ghostCycle = (timeSec * 0.42f + g.id * 0.37f) % 1f
+            val ghostSweepDeg = -26f + (0.5f - 0.5f * cos(ghostCycle * 2f * PI.toFloat())) * 52f
+            val ghostDipDeg = if (ghostCycle < 0.35f) -6f else 10f
+
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, gx, gy, gz)
+            Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
+            Matrix.translateM(modelMatrix, 0, 0.78f, 0.42f, -0.35f)
+            Matrix.rotateM(modelMatrix, 0, ghostSweepDeg, 0f, 1f, 0f)
+            Matrix.rotateM(modelMatrix, 0, ghostDipDeg, 0f, 0f, 1f)
+            drawWithModel(ghostProg, ghostRightOarMesh)
+
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, gx, gy, gz)
+            Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
+            Matrix.translateM(modelMatrix, 0, -0.78f, 0.42f, -0.35f)
+            Matrix.rotateM(modelMatrix, 0, -ghostSweepDeg, 0f, 1f, 0f)
+            Matrix.rotateM(modelMatrix, 0, -ghostDipDeg, 0f, 0f, 1f)
+            drawWithModel(ghostProg, ghostLeftOarMesh)
 
             // Project point 1.9m above ghost boat for floating pill label
             worldPt[0] = gx

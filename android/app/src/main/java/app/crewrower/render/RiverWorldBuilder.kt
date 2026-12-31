@@ -26,6 +26,7 @@ object RiverWorldBuilder {
         val endM: Float,
         val terrainMesh: MeshData,
         val waterMesh: MeshData,
+        val waterfallMesh: MeshData,
     )
 
     fun buildChunks(
@@ -49,15 +50,16 @@ object RiverWorldBuilder {
             val end = (start + CHUNK_LENGTH_M).coerceAtMost(totalLen)
             val terrain = MeshBuilder(4096)
             val water = MeshBuilder(2048)
+            val waterfalls = MeshBuilder(512)
 
             buildRiverAndBanks(pack, spline, start, end, terrain, water)
             placeProceduralScenery(
                 pack, spline, start, end, chunkIdx,
                 terrain, pineCache, birchGreen, birchAutumn, boulderCache, lanternCache,
             )
-            placeLandmarks(pack, spline, start, end, terrain, repository, customGlbCache)
+            placeLandmarks(pack, spline, start, end, terrain, waterfalls, repository, customGlbCache)
 
-            chunks.add(WorldChunk(start, end, terrain.build(), water.build()))
+            chunks.add(WorldChunk(start, end, terrain.build(), water.build(), waterfalls.build()))
             start = end
             chunkIdx++
         }
@@ -232,6 +234,7 @@ object RiverWorldBuilder {
         startM: Float,
         endM: Float,
         terrain: MeshBuilder,
+        waterfalls: MeshBuilder,
         repository: WaterwayRepository,
         glbCache: MutableMap<String, MeshData?>,
     ) {
@@ -250,6 +253,12 @@ object RiverWorldBuilder {
                 LandmarkType.MountainPeak -> 2.5f
                 else -> 0.8f
             }
+            val yawRad = Math.toRadians(lm.yawDeg.toDouble()).toFloat()
+            if (lm.type == LandmarkType.Waterfall && lm.modelPath == null) {
+                terrain.appendTransformed(LowPolyMeshes.buildWaterfallCliff(), x, y, -lm.distanceM, lm.scale, yawRad)
+                waterfalls.appendTransformed(LowPolyMeshes.buildWaterfallCascade(lm.color), x, y, -lm.distanceM, lm.scale, yawRad)
+                continue
+            }
             val mesh = if (lm.modelPath != null) {
                 glbCache.getOrPut(lm.modelPath) {
                     repository.openPackResource(pack, lm.modelPath)?.use {
@@ -259,7 +268,6 @@ object RiverWorldBuilder {
             } else {
                 LowPolyMeshes.buildLandmark(lm.type, lm.color)
             }
-            val yawRad = Math.toRadians(lm.yawDeg.toDouble()).toFloat()
             terrain.appendTransformed(mesh, x, y, -lm.distanceM, lm.scale, yawRad)
         }
     }
