@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "id": "norwegian-fjords",
+  "name": "Norwegian Fjords",
+  "subtitle": "Glacial waters beneath towering peaks",
+  "author": "Crew Core",
+  "version": "1.0.0",
+  "category": "real",
+  "difficulty": "moderate",
+  "lengthMeters": 3000,
+  "description": "Cut through vivid turquoise fjord waters flanked by snow-capped peaks, dense pine ridges, and cascading twin waterfalls.",
+  "sky": {
+    "zenith": "#2E74B5",
+    "horizon": "#B8DFF2",
+    "fog": "#CBE6F4",
+    "sun": "#FFF7DF",
+    "fogDensity": 0.0042
+  },
+  "water": {
+    "shallow": "#1BA8B8",
+    "deep": "#0C5570",
+    "foam": "#EAF9FF",
+    "flowSpeed": 1.35,
+    "waveHeight": 0.18
+  },
+  "terrain": {
+    "bankLow": "#486B46",
+    "bankMid": "#5C6872",
+    "bankHigh": "#7C8A96",
+    "snowCap": "#F2F7FB",
+    "roughness": 1.25
+  },
+  "waypoints": [
+    { "distanceM": 0,    "x": 0.0,   "width": 36.0, "bankHeight": 26.0 },
+    { "distanceM": 400,  "x": 14.0,  "width": 34.0, "bankHeight": 32.0 },
+    { "distanceM": 850,  "x": -18.0, "width": 30.0, "bankHeight": 38.0 },
+    { "distanceM": 1300, "x": -6.0,  "width": 24.0, "bankHeight": 46.0 },
+    { "distanceM": 1800, "x": 22.0,  "width": 32.0, "bankHeight": 52.0 },
+    { "distanceM": 2350, "x": 6.0,   "width": 36.0, "bankHeight": 40.0 },
+    { "distanceM": 3000, "x": -10.0, "width": 44.0, "bankHeight": 30.0 }
+  ],
+  "zones": [
+    { "startM": 0,    "endM": 750,  "type": "calm",     "label": "CALM",     "dragDelta": 0 },
+    { "startM": 750,  "endM": 1250, "type": "headwind", "label": "HEADWIND", "dragDelta": 14 },
+    { "startM": 1250, "endM": 1750, "type": "rapids",   "label": "RAPIDS",   "dragDelta": 24 },
+    { "startM": 1750, "endM": 2400, "type": "calm",     "label": "CALM",     "dragDelta": 0 },
+    { "startM": 2400, "endM": 3000, "type": "tailwind", "label": "TAILWIND", "dragDelta": -10 }
+  ],
+  "landmarks": [
+    { "name": "Harbor Jetty",     "distanceM": 320,  "side": -1, "lateralOffset": 2.0,  "type": "dock",          "scale": 1.2, "yawDeg": 15,  "color": "#8C6239", "announce": true },
+    { "name": "Nordic Lookout",   "distanceM": 920,  "side": -1, "lateralOffset": 14.0, "type": "castle_tower",  "scale": 1.5, "yawDeg": 30,  "color": "#8D99A6", "announce": true },
+    { "name": "Glacial Narrows",  "distanceM": 1450, "side": 1,  "lateralOffset": 8.0,  "type": "boulder",       "scale": 2.2, "yawDeg": 45,  "color": "#64748B", "announce": true },
+    { "name": "Twin Falls",       "distanceM": 1820, "side": 1,  "lateralOffset": 4.0,  "type": "waterfall",     "scale": 1.8, "yawDeg": -85, "color": "#CBEFFF", "announce": true },
+    { "name": "Twin Falls Upper", "distanceM": 1865, "side": 1,  "lateralOffset": 5.0,  "type": "waterfall",     "scale": 1.5, "yawDeg": -90, "color": "#CBEFFF", "announce": false },
+    { "name": "Eagle Summit",     "distanceM": 2380, "side": -1, "lateralOffset": 26.0, "type": "mountain_peak", "scale": 2.4, "yawDeg": 20,  "color": "#7B8C9D", "announce": true },
+    { "name": "Fjord Finish",     "distanceM": 2980, "side": 0,  "lateralOffset": 0.0,  "type": "buoy",          "scale": 1.4, "yawDeg": 0,   "color": "#22D3EE", "announce": true }
+  ],
+  "scenery": {
+    "treeDensity": 1.0,
+    "treeStyle": "pine",
+    "rockDensity": 0.8,
+    "lanternSpacingM": 0
+  }
+}

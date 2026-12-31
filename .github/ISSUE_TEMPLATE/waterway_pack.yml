@@ -1,0 +1,34 @@
+name: Share a Waterway Pack
+description: Submit or discuss a custom real or fictional waterway pack for Crew.
+labels: ["waterway-pack"]
+body:
+  - type: input
+    id: pack_name
+    attributes:
+      label: Waterway name
+      placeholder: "Charles River / Emerald Canyon / Venice Grand Canal"
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Real river
+        - Fictional / fantasy
+        - Arcade / experimental
+    validations:
+      required: true
+  - type: input
+    id: download_url
+    attributes:
+      label: Pack repository or .waterway download URL
+      placeholder: "https://github.com/..."
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description, length, and highlights
+    validations:
+      required: true

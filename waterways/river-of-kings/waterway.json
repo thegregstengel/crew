@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "id": "river-of-kings",
+  "name": "River of Kings",
+  "subtitle": "Golden-hour voyage through ancient canyon guardians",
+  "author": "Crew Core",
+  "version": "1.0.0",
+  "category": "fantasy",
+  "difficulty": "challenging",
+  "lengthMeters": 4000,
+  "description": "Row beneath towering low-poly stone monuments, lantern-lit cliff gateways, and golden canyon rapids in an original epic fantasy template pack.",
+  "sky": {
+    "zenith": "#3E5470",
+    "horizon": "#F2B872",
+    "fog": "#E8B982",
+    "sun": "#FFE4A3",
+    "fogDensity": 0.0046
+  },
+  "water": {
+    "shallow": "#248C94",
+    "deep": "#114454",
+    "foam": "#FFF3DC",
+    "flowSpeed": 1.6,
+    "waveHeight": 0.22
+  },
+  "terrain": {
+    "bankLow": "#5E6B47",
+    "bankMid": "#8A6D54",
+    "bankHigh": "#A48466",
+    "snowCap": "#D9B996",
+    "roughness": 1.4
+  },
+  "waypoints": [
+    { "distanceM": 0,    "x": 0.0,   "width": 34.0, "bankHeight": 34.0 },
+    { "distanceM": 600,  "x": -16.0, "width": 30.0, "bankHeight": 42.0 },
+    { "distanceM": 1250, "x": 10.0,  "width": 26.0, "bankHeight": 54.0 },
+    { "distanceM": 1950, "x": 20.0,  "width": 28.0, "bankHeight": 58.0 },
+    { "distanceM": 2650, "x": -14.0, "width": 23.0, "bankHeight": 48.0 },
+    { "distanceM": 3350, "x": -6.0,  "width": 34.0, "bankHeight": 36.0 },
+    { "distanceM": 4000, "x": 12.0,  "width": 46.0, "bankHeight": 28.0 }
+  ],
+  "zones": [
+    { "startM": 0,    "endM": 1100, "type": "calm",     "label": "CALM",     "dragDelta": 0 },
+    { "startM": 1100, "endM": 1900, "type": "headwind", "label": "GORGE WIND", "dragDelta": 16 },
+    { "startM": 1900, "endM": 2850, "type": "rapids",   "label": "RAPIDS",   "dragDelta": 28 },
+    { "startM": 2850, "endM": 3450, "type": "sprint",   "label": "SPRINT",   "dragDelta": -8 },
+    { "startM": 3450, "endM": 4000, "type": "calm",     "label": "BASIN",    "dragDelta": 0 }
+  ],
+  "landmarks": [
+    { "name": "Old Stone Gate",       "distanceM": 550,  "side": -1, "lateralOffset": 3.0,  "type": "stone_arch",     "scale": 1.7, "yawDeg": 85,  "color": "#9B8772", "announce": true },
+    { "name": "East Gate",            "distanceM": 560,  "side": 1,  "lateralOffset": 3.0,  "type": "stone_arch",     "scale": 1.7, "yawDeg": -85, "color": "#9B8772", "announce": false },
+    { "name": "Pillars of the River", "distanceM": 1480, "side": -1, "lateralOffset": 4.0,  "type": "stone_monument", "scale": 2.6, "yawDeg": 70,  "color": "#B59C82", "announce": true },
+    { "name": "Eastern Guardian",     "distanceM": 1495, "side": 1,  "lateralOffset": 4.0,  "type": "stone_monument", "scale": 2.6, "yawDeg": -70, "color": "#B59C82", "announce": false },
+    { "name": "Watchtower Bend",      "distanceM": 2250, "side": 1,  "lateralOffset": 12.0, "type": "castle_tower",   "scale": 1.9, "yawDeg": -40, "color": "#9A8674", "announce": true },
+    { "name": "Canyon Cascade",       "distanceM": 2720, "side": -1, "lateralOffset": 4.0,  "type": "waterfall",      "scale": 1.6, "yawDeg": 85,  "color": "#FFE8C8", "announce": true },
+    { "name": "King's Basin",         "distanceM": 3960, "side": 0,  "lateralOffset": 0.0,  "type": "buoy",           "scale": 1.5, "yawDeg": 0,   "color": "#F59E0B", "announce": true }
+  ],
+  "scenery": {
+    "treeDensity": 0.75,
+    "treeStyle": "mixed",
+    "rockDensity": 1.1,
+    "lanternSpacingM": 140
+  }
+}
