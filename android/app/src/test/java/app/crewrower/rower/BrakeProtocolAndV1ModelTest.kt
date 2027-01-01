@@ -74,5 +74,12 @@ class BrakeProtocolAndV1ModelTest {
         val finishSnap = acc.snapshot(connected = true)
         assertEquals(StrokePhase.Drive, finishSnap.strokePhase)
         assertTrue("Expected handle near Finish, got ${finishSnap.handlePositionNorm}", finishSnap.handlePositionNorm > 0.95f)
+
+        // Continuous V2 glide integrates boatSpeedMps & smooth distance between discrete stroke packets
+        Thread.sleep(60)
+        acc.onInstantV2(watts = 220f, handleMeters = 1.60f)
+        val glideSnap = acc.snapshot(connected = true)
+        assertTrue("Expected positive continuous glide speed, got ${glideSnap.boatSpeedMps}", glideSnap.boatSpeedMps > 0.5f)
+        assertTrue("Expected smooth forward distance progression beyond 9.5m, got ${glideSnap.distanceMeters}", glideSnap.distanceMeters > 9.52f)
     }
 }

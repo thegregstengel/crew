@@ -390,7 +390,7 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         }
     }
 
-    /** Smooth-shaded ellipsoid with analytic surface normals (ideal for hero head, cap, deltoids). */
+    /** Smooth-shaded ellipsoid (or latitude band) with analytic surface normals. */
     fun addSmoothEllipsoid(
         cx: Float, cy: Float, cz: Float,
         rx: Float, ry: Float, rz: Float,
@@ -398,9 +398,14 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         lonSteps: Int,
         topColor: ColorRgb,
         bottomColor: ColorRgb = topColor,
+        phiMin: Float = (-0.5 * PI).toFloat(),
+        phiMax: Float = (0.5 * PI).toFloat(),
+        colorFn: ((phi: Float, theta: Float) -> ColorRgb)? = null,
     ) {
+        val southPole = phiMin <= (-0.495 * PI).toFloat()
+        val northPole = phiMax >= (0.495 * PI).toFloat()
         fun vert(lat: Int, lon: Int): FloatArray {
-            val phi = (-0.5 * PI + PI * lat.toDouble() / latSteps).toFloat()
+            val phi = phiMin + (phiMax - phiMin) * (lat.toFloat() / latSteps)
             val theta = (2.0 * PI * (lon % lonSteps).toDouble() / lonSteps).toFloat()
             val cPhi = cos(phi); val sPhi = sin(phi)
             val cTh = cos(theta); val sTh = sin(theta)
@@ -412,11 +417,15 @@ class MeshBuilder(initialCapacity: Int = 1024) {
             var nz = cPhi * sTh / rz.coerceAtLeast(1e-4f)
             val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-5f)
             nx /= l; ny /= l; nz /= l
-            val t = (lat.toFloat() / latSteps).coerceIn(0f, 1f)
-            val r = bottomColor.r + (topColor.r - bottomColor.r) * t
-            val g = bottomColor.g + (topColor.g - bottomColor.g) * t
-            val b = bottomColor.b + (topColor.b - bottomColor.b) * t
-            return floatArrayOf(px, py, pz, nx, ny, nz, r, g, b)
+            val col = colorFn?.invoke(phi, theta) ?: run {
+                val t = (lat.toFloat() / latSteps).coerceIn(0f, 1f)
+                ColorRgb(
+                    bottomColor.r + (topColor.r - bottomColor.r) * t,
+                    bottomColor.g + (topColor.g - bottomColor.g) * t,
+                    bottomColor.b + (topColor.b - bottomColor.b) * t,
+                )
+            }
+            return floatArrayOf(px, py, pz, nx, ny, nz, col.r, col.g, col.b)
         }
         fun emit(v: FloatArray) = putVertex(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])
 
@@ -426,9 +435,9 @@ class MeshBuilder(initialCapacity: Int = 1024) {
                 val p01 = vert(lat, lon + 1)
                 val p10 = vert(lat + 1, lon)
                 val p11 = vert(lat + 1, lon + 1)
-                if (lat == 0) {
+                if (lat == 0 && southPole) {
                     emit(p00); emit(p10); emit(p11)
-                } else if (lat == latSteps - 1) {
+                } else if (lat == latSteps - 1 && northPole) {
                     emit(p00); emit(p10); emit(p01)
                 } else {
                     emit(p00); emit(p10); emit(p11)
@@ -436,6 +445,23 @@ class MeshBuilder(initialCapacity: Int = 1024) {
                 }
             }
         }
+    }
+
+    /** Smooth-shaded quad with per-vertex outward normals (ideal for curved singlet panels). */
+    fun addSmoothQuad(
+        x0: Float, y0: Float, z0: Float, nx0: Float, ny0: Float, nz0: Float,
+        x1: Float, y1: Float, z1: Float, nx1: Float, ny1: Float, nz1: Float,
+        x2: Float, y2: Float, z2: Float, nx2: Float, ny2: Float, nz2: Float,
+        x3: Float, y3: Float, z3: Float, nx3: Float, ny3: Float, nz3: Float,
+        color: ColorRgb,
+    ) {
+        putVertex(x0, y0, z0, nx0, ny0, nz0, color.r, color.g, color.b)
+        putVertex(x1, y1, z1, nx1, ny1, nz1, color.r, color.g, color.b)
+        putVertex(x2, y2, z2, nx2, ny2, nz2, color.r, color.g, color.b)
+
+        putVertex(x0, y0, z0, nx0, ny0, nz0, color.r, color.g, color.b)
+        putVertex(x2, y2, z2, nx2, ny2, nz2, color.r, color.g, color.b)
+        putVertex(x3, y3, z3, nx3, ny3, nz3, color.r, color.g, color.b)
     }
 
     /** Smooth-shaded tapered 3D tube with radial normals (for sculpted muscular arms, neck & grips). */

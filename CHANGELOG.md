@@ -4,6 +4,11 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.01.5]
+
+- Silky-smooth continuous forward motion on V2 ergometers: added 120 Hz hydrodynamic hull velocity/coasting integration between discrete stroke packets in `SessionAccumulator`, critically-damped per-frame visual glide phase-locking in `RiverGLRenderer`, and a blazing-fast zero-hash analytic 3-wave water fragment shader for higher GPU FPS.
+- Concept-art hero rower & framing overhaul: unified smooth-shaded athletic body with dedicated smooth-edged curved racerback singlet patches (zero stair-stepping), bright turquoise V-shield + white `CREW` wordmark, sleek two-tone cap with rear strap & dark hair nape, horizontal-pull athletic 2-bone IK arms, and tuned Regatta Cockpit camera framing keeping the full rower & wing riggers cleanly above the bottom dock across Catch through Finish.
+
 ## [2027.01.01.4]
 
 - Smooth-shaded athletic rower character overhaul: interpolated vertex normals on torso, trapezius bridges, proportionate neck, rounded head, subtle ears, snug cap, smooth muscular 2-bone IK arms, and crisp vector `CREW` back lettering on the racing singlet.

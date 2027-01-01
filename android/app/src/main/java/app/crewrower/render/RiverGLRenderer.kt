@@ -156,6 +156,8 @@ class RiverGLRenderer(
 
     private var startTimeNs = System.nanoTime()
     private var lastFrameNs = startTimeNs
+    private var visualDistanceM = -1f
+    private var visualSpeedMps = 0f
     private var smoothedHandle = 0f
     private var smoothedDipDeg = 2f
     private var smoothedFeatherDeg = 0f
@@ -193,8 +195,8 @@ class RiverGLRenderer(
             )
         }
 
-        upperArmMesh = GpuMesh.upload(LowPolyMeshes.buildArmSegment(0.060f, 0.048f, withHandCap = false))
-        forearmMesh = GpuMesh.upload(LowPolyMeshes.buildArmSegment(0.046f, 0.036f, withHandCap = true))
+        upperArmMesh = GpuMesh.upload(LowPolyMeshes.buildArmSegment(0.062f, 0.048f, withHandCap = false))
+        forearmMesh = GpuMesh.upload(LowPolyMeshes.buildArmSegment(0.046f, 0.034f, withHandCap = true))
         oarInboardMesh = GpuMesh.upload(LowPolyMeshes.buildOarInboard())
 
         val ghostTint = ColorRgb(0.24f, 0.90f, 0.98f)
@@ -260,7 +262,7 @@ class RiverGLRenderer(
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
-        Matrix.perspectiveM(projMatrix, 0, 52f, aspect, 0.2f, 580f)
+        Matrix.perspectiveM(projMatrix, 0, 48f, aspect, 0.2f, 580f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -271,6 +273,25 @@ class RiverGLRenderer(
         val dtSec = ((nowNs - lastFrameNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
         lastFrameNs = nowNs
         val timeSec = (nowNs - startTimeNs) / 1_000_000_000f
+
+        // Silky per-frame forward glide & phase-lock so discrete stroke packets never cause visual teleports
+        if (visualDistanceM < 0f || state.distanceMeters < visualDistanceM - 15f) {
+            visualDistanceM = state.distanceMeters
+            visualSpeedMps = state.boatSpeedMps
+        } else {
+            val speedAlpha = (dtSec * 6.5f).coerceIn(0.05f, 0.35f)
+            visualSpeedMps += (state.boatSpeedMps - visualSpeedMps) * speedAlpha
+            val err = state.distanceMeters - visualDistanceM
+            val baseStep = visualSpeedMps * dtSec
+            visualDistanceM += when {
+                err > 0.01f -> baseStep + err * (dtSec * 3.0f).coerceIn(0f, 0.22f)
+                err < -0.5f -> baseStep * 0.55f
+                else -> baseStep
+            }
+            if (state.boatSpeedMps < 0.05f && err in 0f..0.15f) {
+                visualDistanceM = state.distanceMeters
+            }
+        }
 
         val handleAlpha = (dtSec * 18f).coerceIn(0.18f, 0.55f)
         smoothedHandle += (state.handlePositionNorm - smoothedHandle) * handleAlpha
@@ -291,29 +312,29 @@ class RiverGLRenderer(
         // 1. Sky backdrop
         drawSky()
 
-        // 2. Close-up 3rd-person camera right behind the rower looking forward to the bow
-        val sample = spline.sampleAt(state.distanceMeters)
+        // 2. Hero Regatta Cockpit 3rd-person camera framing entire rower & wing riggers cleanly above the bottom dock
+        val sample = spline.sampleAt(visualDistanceM)
         val boatX = sample.x
-        val boatZ = -state.distanceMeters
-        val bobY = 0.07f + sin(timeSec * (if (state.inRapids) 6.2f else 2.1f)) * (if (state.inRapids) 0.055f else 0.018f)
-        val surgePullback = (smoothedWatts / 480f).coerceIn(0f, 0.20f)
+        val boatZ = -visualDistanceM
+        val bobY = 0.06f + sin(timeSec * (if (state.inRapids) 6.2f else 2.1f)) * (if (state.inRapids) 0.050f else 0.015f)
+        val surgePullback = (smoothedWatts / 540f).coerceIn(0f, 0.16f)
 
         val fwdX = sample.tangentX
         val fwdZ = sample.tangentZ
-        val camDistBack = 2.15f + surgePullback
+        val camDistBack = 2.82f + surgePullback
         val camX = boatX - fwdX * camDistBack
-        val camY = 1.54f + bobY * 0.30f
+        val camY = 1.38f + bobY * 0.25f
         val camZ = boatZ - fwdZ * camDistBack
 
         val lookX = boatX + fwdX * 24f
-        val lookY = 0.84f
+        val lookY = -1.75f
         val lookZ = boatZ + fwdZ * 24f
 
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, lookX, lookY, lookZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
-        val minVisible = state.distanceMeters - 50f
-        val maxVisible = state.distanceMeters + 390f
+        val minVisible = visualDistanceM - 50f
+        val maxVisible = visualDistanceM + 390f
 
         // 3. Draw distant alpine mountain vista closing off the misty fjord horizon + terrain chunks
         GLES30.glUseProgram(lowPolyProg)
@@ -358,7 +379,7 @@ class RiverGLRenderer(
         GLES30.glUniform2f(wBoatDirLoc, fwdX, fwdZ)
         GLES30.glUniform1f(
             wWakeStrengthLoc,
-            (0.45f + state.boatSpeedMps * 0.16f + smoothedWatts / 320f).coerceIn(0.35f, 1.35f),
+            (0.45f + visualSpeedMps * 0.16f + smoothedWatts / 320f).coerceIn(0.35f, 1.35f),
         )
         for (chunk in chunks) {
             if (chunk.endM < minVisible || chunk.startM > maxVisible) continue
@@ -476,9 +497,10 @@ class RiverGLRenderer(
         System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
         drawLowPolyMesh(boatHullMesh)
 
-        // 2. Seated rower legs & leaning torso (Catch = forward lean, Finish = drive back)
-        val seatSlideZ = -0.06f + smoothedHandle * 0.34f
-        val torsoPitchDeg = -20f + smoothedHandle * 34f
+        // 2. Seated rower legs & athletic leaning torso (upright hero posture across Catch -> Finish)
+        val seatSlideZ = -0.04f + smoothedHandle * 0.16f
+        val hipY = 0.30f
+        val torsoPitchDeg = -6f + smoothedHandle * 15f
         val pitchRad = Math.toRadians(torsoPitchDeg.toDouble()).toFloat()
         val cosP = cos(pitchRad)
         val sinP = sin(pitchRad)
@@ -488,24 +510,24 @@ class RiverGLRenderer(
         drawLowPolyMesh(rowerLegsMesh)
 
         System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
-        Matrix.translateM(modelMatrix, 0, 0f, 0.26f, seatSlideZ)
+        Matrix.translateM(modelMatrix, 0, 0f, hipY, seatSlideZ)
         Matrix.rotateM(modelMatrix, 0, torsoPitchDeg, 1f, 0f, 0f)
         drawLowPolyMesh(rowerBodyMesh)
 
-        // 3. Dynamic 2-bone IK arms + inboard oar looms locked 100% from hands to wing rigger pins
+        // 3. Dynamic 2-bone IK horizontal-pull athletic arms + inboard oar looms locked onto wing rigger pins
         for (side in listOf(-1f, 1f)) {
-            val shX = 0.24f * side
-            val shY = 0.26f + (0.465f * cosP - (-0.01f) * sinP)
-            val shZ = seatSlideZ + (0.465f * sinP + (-0.01f) * cosP)
+            val shX = 0.244f * side
+            val shY = hipY + (0.492f * cosP - (-0.010f) * sinP)
+            val shZ = seatSlideZ + (0.492f * sinP + (-0.010f) * cosP)
 
-            val handX = (0.17f + smoothedHandle * 0.08f) * side
-            val handY = 0.56f - smoothedHandle * 0.05f - smoothedDipDeg * 0.003f
-            val handZ = -0.54f + smoothedHandle * 0.54f
+            val handX = (0.18f + smoothedHandle * 0.07f) * side
+            val handY = 0.60f - smoothedHandle * 0.03f - smoothedDipDeg * 0.0025f
+            val handZ = -0.46f + smoothedHandle * 0.42f
 
-            // Natural athletic elbow bend: straight reaching at Catch, wide & drawn back at Finish
-            val elbowX = (shX + handX) * 0.5f + side * (0.09f + smoothedHandle * 0.14f)
-            val elbowY = (shY + handY) * 0.5f - 0.06f
-            val elbowZ = (shZ + handZ) * 0.5f + smoothedHandle * 0.12f
+            // Wide athletic horizontal-pull elbows (matching concept art silhouette across full stroke)
+            val elbowX = shX + side * (0.14f + smoothedHandle * 0.10f)
+            val elbowY = shY - 0.075f - smoothedHandle * 0.02f
+            val elbowZ = (shZ + handZ) * 0.5f + 0.04f + smoothedHandle * 0.10f
 
             drawBoatLocalSegment(upperArmMesh, shX, shY, shZ, elbowX, elbowY, elbowZ)
             drawBoatLocalSegment(forearmMesh, elbowX, elbowY, elbowZ, handX, handY, handZ)
@@ -514,8 +536,8 @@ class RiverGLRenderer(
             drawBoatLocalSegment(oarInboardMesh, handX, handY, handZ, 0.84f * side, 0.45f, -0.30f)
         }
 
-        // 4. Outboard sculling oars: reach FORWARD (+26°) at Catch -> sweep BACKWARD (-30°) on Drive!
-        val sweepDeg = 26f - smoothedHandle * 56f
+        // 4. Outboard sculling oars: reach FORWARD (+20°) at Catch -> sweep BACKWARD (-26°) on Drive!
+        val sweepDeg = 20f - smoothedHandle * 46f
 
         // Right outboard oar
         System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
@@ -582,7 +604,7 @@ class RiverGLRenderer(
     ) {
         val cosH = cos(headingRad)
         val sinH = sin(headingRad)
-        val sweepRad = Math.toRadians((26f - smoothedHandle * 56f).toDouble()).toFloat()
+        val sweepRad = Math.toRadians((20f - smoothedHandle * 46f).toDouble()).toFloat()
         val oarReach = 2.35f
 
         val rightLocalX = 0.84f + cos(sweepRad) * oarReach
@@ -663,7 +685,7 @@ class RiverGLRenderer(
         val projected = ArrayList<ProjectedGhostTag>(ghosts.size)
 
         for (g in ghosts) {
-            val relDist = g.distanceMeters - state.distanceMeters
+            val relDist = g.distanceMeters - visualDistanceM
             if (relDist < -12f || relDist > 220f) continue
             val s = spline.sampleAt(g.distanceMeters)
             val gx = s.x + g.lateralLaneOffset

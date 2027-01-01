@@ -1,5 +1,7 @@
 package app.crewrower.rower
 
+import kotlin.math.cbrt
+
 /**
  * Turns stroke / instantaneous brake packets into rolling [RowerTelemetry].
  */
@@ -29,12 +31,14 @@ class SessionAccumulator(
     private var heartRateBpm: Int? = null
     private var weightKg: Float = 75f
 
-    // v2 handle kinematics tracking (auto-calibrated from live idle/stroke range)
+    // v2 handle kinematics & continuous hydrodynamic glide tracking
     private var v2HandleNorm: Float = 0f
     private var v2LastHandle: Float? = null
     private var v2HandleMin: Float? = null
     private var v2HandleMax: Float? = null
     private var v2StrokePhase: StrokePhase = StrokePhase.Idle
+    private var v2LastInstantMs: Long = 0L
+    private var v2AuthoritativeDistance: Float = 0f
     private val v2DriveWatts = ArrayList<Float>(64)
     private var v2PowerCurve: List<Float> = emptyList()
 
@@ -64,6 +68,8 @@ class SessionAccumulator(
         v2HandleMin = null
         v2HandleMax = null
         v2StrokePhase = StrokePhase.Idle
+        v2LastInstantMs = 0L
+        v2AuthoritativeDistance = 0f
         v2DriveWatts.clear()
         v2PowerCurve = emptyList()
         if (weightKg != null) this.weightKg = weightKg
@@ -130,13 +136,15 @@ class SessionAccumulator(
     ) {
         if (phase != SessionPhase.Running) return
         val now = System.currentTimeMillis()
-        val priorDistance = distanceMeters
-        distanceMeters = if (distanceIsAbsolute) {
-            distance.coerceAtLeast(distanceMeters)
+        val priorAuth = v2AuthoritativeDistance
+        v2AuthoritativeDistance = if (distanceIsAbsolute) {
+            distance.coerceAtLeast(v2AuthoritativeDistance)
         } else {
-            distanceMeters + distance.coerceAtLeast(0f)
+            v2AuthoritativeDistance + distance.coerceAtLeast(0f)
         }
-        val strokeDistance = (distanceMeters - priorDistance).coerceAtLeast(0f)
+        // Keep authoritative distance accurate without jarring backward jumps
+        distanceMeters = maxOf(distanceMeters, v2AuthoritativeDistance)
+        val strokeDistance = (v2AuthoritativeDistance - priorAuth).coerceAtLeast(0f)
         strokeCount += 1
         lastWatts = powerWatts
         wattSum += powerWatts
@@ -149,7 +157,7 @@ class SessionAccumulator(
             if (distForSplit > 0.1f) {
                 val speed = distForSplit / dtSec.toFloat()
                 if (speed > 0.1f) {
-                    boatSpeedMps = speed
+                    boatSpeedMps = maxOf(boatSpeedMps, speed)
                     lastSplit = 500f / speed
                     splitSum += lastSplit!!
                     splitSamples += 1
@@ -161,6 +169,14 @@ class SessionAccumulator(
 
     fun onInstantV2(watts: Float, handleMeters: Float?) {
         if (phase != SessionPhase.Running) return
+        val now = System.currentTimeMillis()
+        val dtSec = if (v2LastInstantMs > 0L) {
+            ((now - v2LastInstantMs) / 1000f).coerceIn(0f, 0.25f)
+        } else {
+            0f
+        }
+        v2LastInstantMs = now
+
         lastInstantWatts = watts.coerceAtLeast(0f)
         if (strokeCount == 0 && lastInstantWatts > 0f) {
             lastWatts = lastInstantWatts
@@ -168,6 +184,27 @@ class SessionAccumulator(
         if (lastInstantWatts > 0f) {
             wattSum += lastInstantWatts
             wattSamples += 1
+        }
+
+        // Continuous hydrodynamic hull glide between discrete per-stroke ds2 packets
+        if (dtSec > 0f) {
+            val targetSpeed = if (lastInstantWatts > 4f) {
+                cbrt(lastInstantWatts.toDouble() / 2.8).toFloat().coerceIn(0f, 7.5f)
+            } else {
+                0f
+            }
+            if (targetSpeed > boatSpeedMps) {
+                boatSpeedMps += (targetSpeed - boatSpeedMps) * (dtSec * 8.0f).coerceIn(0f, 1f)
+            } else {
+                // Realistic shell coasting decay on Recovery / idle
+                boatSpeedMps = (boatSpeedMps - (boatSpeedMps * boatSpeedMps * 0.045f + 0.14f) * dtSec)
+                    .coerceAtLeast(0f)
+            }
+            // Gently cap drift ahead of authoritative stroke distance so total meters stay faithful
+            val leadCap = v2AuthoritativeDistance + 12f
+            if (distanceMeters < leadCap) {
+                distanceMeters = (distanceMeters + boatSpeedMps * dtSec).coerceAtMost(leadCap)
+            }
         }
         if (handleMeters != null) {
             // Auto-calibrate Catch (min) and Finish (max) from real V2 handle sensor range
