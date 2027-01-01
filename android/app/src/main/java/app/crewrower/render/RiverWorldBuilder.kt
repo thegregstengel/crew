@@ -242,9 +242,9 @@ object RiverWorldBuilder {
         val base = when {
             // Craggy dark rocky shoreline & mossy fjord cliff base meeting the water
             ring == 0 -> lerpColor(darkCliff, t.bankLow, if (slope > 0.55f) 0.18f else 0.52f)
-            // High snowfields & crisp faceted snow-capped alpine peaks
-            normH > 1.05f -> t.snowCap
-            normH > 0.76f && slope < 0.82f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.76f) / 0.29f).coerceIn(0f, 1f))
+            // High snowfields & crisp faceted snow-capped alpine peaks framing upper sky!
+            normH > 0.84f -> t.snowCap
+            normH > 0.62f && slope < 0.92f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.62f) / 0.22f).coerceIn(0f, 1f))
             // Steep dramatic faceted taupe/brown/slate fjord cliff faces!
             slope > 0.44f && normH > 0.10f -> lerpColor(darkCliff, t.bankMid, ((normH - 0.10f) / 0.65f).coerceIn(0f, 1f))
             // Rich alpine spruce-meadow benches between cliff faces

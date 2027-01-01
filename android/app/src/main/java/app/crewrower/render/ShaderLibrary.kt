@@ -234,14 +234,14 @@ object ShaderLibrary {
             float vCone = abs(side - max(0.0, behind + 4.4) * 0.21);
             float wake = smoothstep(0.62, 0.05, vCone) * smoothstep(-4.8, -0.8, behind) * smoothstep(22.0, 0.5, behind);
             float bowEdge = smoothstep(0.36, 0.03, abs(side - 0.34)) * smoothstep(0.8, 4.8, fwd) * smoothstep(5.4, 4.6, fwd) * 0.72;
-            // Exact splash froth right around BOTH white+teal spoon blades (side ~ 1.75m, fwd ~ 0.15m)!
-            float oarDist = length(vec2((side - 1.78) * 0.85, (fwd - 0.12) * 1.15));
-            float oarSplash = smoothstep(0.92, 0.12, oarDist) * (0.42 + 0.58 * lacyFoam);
+            // Exact frothy splash rings right around BOTH white+teal spoon blades + crisp bow/stern wake!
+            float oarDist = length(vec2((side - 1.82) * 0.78, (fwd - 0.08) * 1.05));
+            float oarSplash = smoothstep(1.05, 0.14, oarDist) * (0.48 + 0.52 * lacyFoam);
 
-            float shoreFoam = smoothstep(0.88, 0.99, vShore + (foam1 - 0.5) * 0.08) * 0.55;
-            float rapidsFoam = vRapids * smoothstep(0.35, 0.78, lacyFoam + vWave * 0.8) * 0.75;
+            float shoreFoam = smoothstep(0.88, 0.99, vShore + (foam1 - 0.5) * 0.08) * 0.58;
+            float rapidsFoam = vRapids * smoothstep(0.35, 0.78, lacyFoam + vWave * 0.8) * 0.78;
 
-            float foamMask = clamp(((wake * lacyFoam * 0.95 + bowEdge * (0.45 + 0.55 * lacyFoam) + oarSplash * 0.82) * uWakeStrength) + shoreFoam + rapidsFoam, 0.0, 0.90);
+            float foamMask = clamp(((wake * lacyFoam * 1.05 + bowEdge * (0.55 + 0.45 * lacyFoam) + oarSplash * 1.10) * uWakeStrength) + shoreFoam + rapidsFoam, 0.0, 0.92);
             waterCol = mix(waterCol, uFoamColor, foamMask);
 
             float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.45));
@@ -291,12 +291,12 @@ object ShaderLibrary {
             vec3 viewDir = normalize(uCamPos - vWorldPos);
 
             float ndl = max(dot(n, l), 0.0);
-            float backBounce = max(dot(n, normalize(vec3(-l.x, 0.22, -l.z))), 0.0) * 0.20;
+            float backBounce = max(dot(n, normalize(vec3(-l.x, 0.25, -l.z))), 0.0) * 0.36;
             float hemi = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-            vec3 skyAmb = mix(vec3(0.30, 0.38, 0.48), vec3(0.60, 0.70, 0.80), hemi);
-            vec3 lit = albedo * (skyAmb + uSunColor * (ndl * 0.88 + backBounce));
+            vec3 skyAmb = mix(vec3(0.42, 0.50, 0.58), vec3(0.72, 0.80, 0.88), hemi);
+            vec3 lit = albedo * (skyAmb + uSunColor * (ndl * 0.76 + backBounce));
 
-            float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0) * 0.14;
+            float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0) * 0.16;
             lit += uSunColor * rim * hemi;
 
             float dist = length(vWorldPos - uCamPos);
@@ -321,10 +321,10 @@ object ShaderLibrary {
         void main() {
             vec4 c1 = texture(uCascadeTex, vec2(vUv.x, vUv.y * 1.35 - uTime * uScrollSpeed));
             vec4 c2 = texture(uCascadeTex, vec2(vUv.x * 1.35 + 0.17, vUv.y * 1.85 - uTime * (uScrollSpeed * 1.42)));
-            vec3 col = mix(c1.rgb, vec3(0.97, 0.99, 1.0), c2.a * 0.55);
+            vec3 col = mix(vec3(0.88, 0.96, 1.0), vec3(0.99, 1.0, 1.0), clamp(c1.a * 0.6 + c2.a * 0.5, 0.0, 1.0));
             // Smooth top lip fade & misty bottom feather (vUv.y in [0..1] top -> pool!)
-            float lipFade = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
-            float alpha = clamp((c1.a * 0.72 + c2.a * 0.45) * (0.28 + 0.72 * lipFade), 0.0, 0.96);
+            float lipFade = smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
+            float alpha = clamp((c1.a * 0.88 + c2.a * 0.52) * (0.35 + 0.65 * lipFade), 0.0, 0.98);
             float dist = length(vWorldPos - uCamPos);
             float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.5));
             fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 0.88)), alpha);

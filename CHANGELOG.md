@@ -4,6 +4,12 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.01.9]
+
+- Final concept-art visual polish pass:
+  - Luminous bright sunlit Twin Falls curtains & denser billowing base mist positioned prominently in view, plus lower alpine snowline framing upper-left & upper-right fjord ridges with snow-capped peaks.
+  - Brighter sunlit back-fill lighting on the UV-mapped hero rower so the turquoise racerback and crisp white `CREW` wordmark pop cleanly, plus richer frothy oar-blade splash wakes.
+
 ## [2027.01.01.8]
 
 - Full-screen Regatta Cockpit concept-art fidelity overhaul (HUD + Textured OpenGL ES 3.0 + Fjord Terrain + UV-Mapped Hero Character):
