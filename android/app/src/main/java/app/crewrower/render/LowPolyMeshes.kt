@@ -231,6 +231,129 @@ object LowPolyMeshes {
     }
 
     /**
+     * UV-mapped sculpted 16-sided faceted hero rower torso bound to `textures/rower_torso_uv.png`
+     * (razor-sharp anti-aliased "CREW", smooth curved turquoise racerback yoke & flanks, ocean-teal
+     * center-back dome, flush dark-navy strap corners, and baked spine/waist ambient occlusion!).
+     */
+    fun buildRowerTorsoTextured(): TexturedMeshData {
+        val b = TexturedMeshBuilder(2048)
+        val stations = arrayOf(
+            floatArrayOf(0.000f, 0.198f, 0.144f,  0.028f),
+            floatArrayOf(0.115f, 0.175f, 0.124f,  0.014f),
+            floatArrayOf(0.210f, 0.155f, 0.110f,  0.003f),
+            floatArrayOf(0.320f, 0.188f, 0.120f, -0.002f),
+            floatArrayOf(0.430f, 0.228f, 0.126f, -0.008f),
+            floatArrayOf(0.510f, 0.242f, 0.120f, -0.010f),
+            floatArrayOf(0.570f, 0.172f, 0.095f, -0.010f),
+            floatArrayOf(0.610f, 0.100f, 0.078f, -0.012f),
+            floatArrayOf(0.648f, 0.072f, 0.068f, -0.013f),
+            floatArrayOf(0.688f, 0.066f, 0.065f, -0.014f),
+        )
+        val ringSides = 16
+        // Map u in [0..1] such that u=0.5 is dead-center back (+Z, angle = PI/2), left flank is u=0.25, right flank is u=0.75!
+        fun pt(lvl: Int, k: Int): FloatArray {
+            val st = stations[lvl]
+            val u = k.toFloat() / ringSides
+            // angle = 3*PI/2 - u * 2*PI => at u=0.5, angle = PI/2 (+Z back); increasing u moves left (-X) -> right (+X)!
+            val ang = (1.5 * PI - u * 2.0 * PI).toFloat()
+            val ca = cos(ang); val sa = sin(ang)
+            val spine = if (sa > 0.72f && st[0] in 0.20f..0.52f) 0.93f else 1.0f
+            val px = ca * st[1]
+            val py = st[0]
+            val pz = st[3] + sa * st[2] * spine
+            val v = 1f - (st[0] / 0.690f).coerceIn(0f, 1f)
+            return floatArrayOf(px, py, pz, u, v)
+        }
+        for (lvl in 0 until stations.lastIndex) {
+            for (k in 0 until ringSides) {
+                val b0 = pt(lvl, k)
+                val b1 = pt(lvl, k + 1)
+                val t1 = pt(lvl + 1, k + 1)
+                val t0 = pt(lvl + 1, k)
+                // b0 -> b1 moves left (-X) -> right (+X) on +Z back; b0 -> t0 moves +Y => (+X)x(+Y) = +Z outward CCW!
+                b.addFlatQuad(
+                    b0[0], b0[1], b0[2], b0[3], b0[4],
+                    b1[0], b1[1], b1[2], b1[3], b1[4],
+                    t1[0], t1[1], t1[2], t1[3], t1[4],
+                    t0[0], t0[1], t0[2], t0[3], t0[4],
+                )
+            }
+        }
+        // Close bottom of seated hips cleanly
+        for (k in 0 until ringSides) {
+            val p0 = pt(0, k)
+            val p1 = pt(0, k + 1)
+            b.addFlatTriangle(
+                0f, 0f, 0.028f, 0.5f, 0.98f,
+                p1[0], p1[1], p1[2], p1[3], p1[4],
+                p0[0], p0[1], p0[2], p0[3], p0[4],
+            )
+        }
+        return b.build()
+    }
+
+    /** Faceted taller adult head, subtle ears, dark hair nape & fuller two-tone baseball cap with rear cutout. */
+    fun buildRowerHeadAndCap(capColor: ColorRgb): MeshData {
+        val b = MeshBuilder(1536)
+        val skin = ColorRgb(0.87f, 0.65f, 0.49f)
+        val skinWarm = ColorRgb(0.79f, 0.57f, 0.42f)
+        val skinShadow = ColorRgb(0.69f, 0.48f, 0.34f)
+        val hair = ColorRgb(0.21f, 0.13f, 0.09f)
+        val capNavy = ColorRgb(
+            (capColor.r + 0.08f).coerceAtMost(0.95f),
+            (capColor.g + 0.14f).coerceAtMost(0.95f),
+            (capColor.b + 0.18f).coerceAtMost(0.95f),
+        )
+        val capCrown = ColorRgb(
+            (capColor.r + 0.24f).coerceAtMost(0.96f),
+            (capColor.g + 0.36f).coerceAtMost(0.97f),
+            (capColor.b + 0.40f).coerceAtMost(1.0f),
+        )
+        val capStrap = shade(capColor, 0.85f)
+        val hx = 0f; val hy = 0.748f; val hz = -0.014f
+        b.addFacetedEllipsoid(hx, hy, hz, 0.092f, 0.120f, 0.104f, 6, 10, skin, skinWarm)
+        b.addFacetedEllipsoid(
+            hx, hy + 0.002f, hz + 0.005f,
+            0.094f, 0.116f, 0.105f,
+            4, 10, hair, hair,
+            phiMin = -0.38f, phiMax = 0.26f,
+        )
+        b.addFacetedEllipsoid(
+            hx, hy + 0.016f, hz,
+            0.101f, 0.118f, 0.112f,
+            6, 10, capCrown, capNavy,
+            phiMin = 0.06f, phiMax = (0.5 * PI).toFloat(),
+            colorFn = { phi, theta ->
+                val inBack = sin(theta) > 0.78f
+                when {
+                    inBack && phi < 0.24f -> capStrap
+                    inBack && phi < 0.56f -> hair
+                    phi > 0.48f -> capCrown
+                    else -> capNavy
+                }
+            },
+        )
+        b.addQuad(
+            -0.084f, hy + 0.018f, hz - 0.098f,
+             0.084f, hy + 0.018f, hz - 0.098f,
+             0.060f, hy + 0.005f, hz - 0.186f,
+            -0.060f, hy + 0.005f, hz - 0.186f,
+            capNavy,
+        )
+        b.addQuad(
+            -0.060f, hy + 0.005f, hz - 0.186f,
+             0.060f, hy + 0.005f, hz - 0.186f,
+             0.084f, hy + 0.018f, hz - 0.098f,
+            -0.084f, hy + 0.018f, hz - 0.098f,
+            capStrap,
+        )
+        for (side in listOf(-1f, 1f)) {
+            b.addFacetedEllipsoid(0.091f * side, 0.732f, -0.010f, 0.015f, 0.026f, 0.018f, 3, 6, skinWarm, skinShadow)
+        }
+        return b.build()
+    }
+
+    /**
      * Exact Regatta Cockpit hero faceted low-poly athletic rower:
      * - Crisp 12-sided faceted anatomical torso (seated dark-navy hips -> trim V-waist ->
      *   broad athletic shoulders -> sculpted trapezius -> sturdy athletic neck)
@@ -696,29 +819,89 @@ object LowPolyMeshes {
         return b.build()
     }
 
-    /** Wide stepped warm-taupe fjord cliff amphitheater with perched alpine pines along the crest. */
+    /** Stepped craggy dark-taupe & slate fjord cliff amphitheater with perched dark alpine pines. */
     fun buildWaterfallCliff(): MeshData {
         val b = MeshBuilder(1536)
-        val cliffWarm = ColorRgb(0.54f, 0.47f, 0.41f)
-        val cliffMid = ColorRgb(0.45f, 0.42f, 0.40f)
-        val cliffDark = ColorRgb(0.32f, 0.31f, 0.33f)
-        val moss = ColorRgb(0.34f, 0.48f, 0.28f)
-        val pine = buildPineTree(0.75f, tintOffset = -0.02f, seed = 2.1f)
+        val cliffWarm = ColorRgb(0.48f, 0.40f, 0.34f)
+        val cliffMid = ColorRgb(0.39f, 0.35f, 0.32f)
+        val cliffDark = ColorRgb(0.25f, 0.24f, 0.26f)
+        val moss = ColorRgb(0.28f, 0.40f, 0.22f)
+        val pine = buildPineTree(0.78f, tintOffset = -0.02f, seed = 2.1f)
 
-        // Broad stepped granite cliff wall anchored deep back into the mountainside
-        b.addFacetedEllipsoid(-8.2f, 6.8f, -4.8f, 7.4f, 9.2f, 6.8f, 4, 6, cliffWarm, cliffDark, jitter = 0.18f, seed = 1.4f)
-        b.addFacetedEllipsoid( 8.6f, 6.4f, -4.4f, 7.2f, 8.6f, 6.4f, 4, 6, cliffMid, cliffDark, jitter = 0.18f, seed = 2.8f)
-        b.addFacetedEllipsoid( 0.2f, 8.8f, -6.5f, 11.0f, 10.6f, 6.8f, 4, 7, cliffWarm, cliffDark, jitter = 0.15f, seed = 4.1f)
-        // Lush mossy cliff crest ledges + perched spruce silhouettes right above the falls!
-        b.addFacetedEllipsoid(-8.6f, 13.5f, -7.0f, 6.4f, 3.0f, 5.2f, 3, 6, moss, cliffMid, jitter = 0.14f, seed = 5.1f)
-        b.addFacetedEllipsoid( 8.8f, 12.8f, -6.6f, 6.2f, 2.8f, 5.0f, 3, 6, moss, cliffMid, jitter = 0.14f, seed = 5.9f)
-        b.appendTransformed(pine, -9.2f, 14.5f, -5.8f, 0.95f, 0.4f)
-        b.appendTransformed(pine, -6.4f, 15.2f, -6.4f, 1.15f, 1.8f)
-        b.appendTransformed(pine,  6.8f, 14.4f, -5.6f, 1.05f, 3.1f)
-        b.appendTransformed(pine,  9.6f, 13.8f, -5.2f, 0.85f, 4.7f)
-        // Dark granite shoreline boulders framing the turquoise splash pool
-        b.addFacetedEllipsoid(-6.4f, 1.0f, 1.4f, 3.4f, 2.0f, 2.6f, 3, 5, cliffMid, cliffDark, jitter = 0.24f, seed = 6.2f)
-        b.addFacetedEllipsoid( 6.6f, 0.8f, 1.6f, 3.2f, 1.8f, 2.4f, 3, 5, cliffWarm, cliffDark, jitter = 0.24f, seed = 7.1f)
+        // Dramatic stepped craggy granite cliff wall flanking BOTH twin falls cascades!
+        b.addFacetedEllipsoid(-8.6f, 7.6f, -4.6f, 7.6f, 10.6f, 6.8f, 4, 6, cliffWarm, cliffDark, jitter = 0.20f, seed = 1.4f)
+        b.addFacetedEllipsoid( 8.8f, 7.2f, -4.2f, 7.4f, 10.0f, 6.6f, 4, 6, cliffMid, cliffDark, jitter = 0.20f, seed = 2.8f)
+        b.addFacetedEllipsoid( 0.2f, 9.8f, -6.2f, 11.4f, 11.8f, 6.8f, 4, 7, cliffWarm, cliffDark, jitter = 0.17f, seed = 4.1f)
+        // Central rock pillar splitting Twin Falls into two distinct gleaming plunges!
+        b.addFacetedEllipsoid(-0.1f, 6.2f, -0.8f, 2.3f, 8.2f, 3.2f, 4, 6, cliffMid, cliffDark, jitter = 0.20f, seed = 8.4f)
+        // Mossy cliff crest ledges + perched dark alpine pines right above the falls
+        b.addFacetedEllipsoid(-8.6f, 15.0f, -6.4f, 6.4f, 3.0f, 5.2f, 3, 6, moss, cliffMid, jitter = 0.14f, seed = 5.1f)
+        b.addFacetedEllipsoid( 8.8f, 14.2f, -6.0f, 6.2f, 2.8f, 5.0f, 3, 6, moss, cliffMid, jitter = 0.14f, seed = 5.9f)
+        b.appendTransformed(pine, -9.4f, 15.8f, -5.4f, 0.95f, 0.4f)
+        b.appendTransformed(pine, -6.2f, 16.4f, -6.0f, 1.18f, 1.8f)
+        b.appendTransformed(pine, -0.2f, 13.8f, -1.6f, 0.85f, 2.5f)
+        b.appendTransformed(pine,  6.8f, 15.6f, -5.2f, 1.08f, 3.1f)
+        b.appendTransformed(pine,  9.8f, 14.8f, -4.8f, 0.90f, 4.7f)
+        // Dark craggy shoreline boulders framing the turquoise splash pool
+        b.addFacetedEllipsoid(-6.8f, 1.1f, 1.6f, 3.6f, 2.2f, 2.8f, 3, 5, cliffMid, cliffDark, jitter = 0.24f, seed = 6.2f)
+        b.addFacetedEllipsoid( 6.8f, 0.9f, 1.8f, 3.4f, 2.0f, 2.6f, 3, 5, cliffWarm, cliffDark, jitter = 0.24f, seed = 7.1f)
+        return b.build()
+    }
+
+    /** Curved UV-mapped silky twin waterfall curtains bound to `textures/waterfall_cascade.png` (alpha-blended!). */
+    fun buildTexturedWaterfallCascade(): TexturedMeshData {
+        val b = TexturedMeshBuilder(1024)
+        fun addCurvedCurtain(cx: Float, halfW: Float, topY: Float, zTop: Float, zBottom: Float) {
+            val segs = 8
+            for (s in 0 until segs) {
+                val t0 = s.toFloat() / segs
+                val t1 = (s + 1).toFloat() / segs
+                val y0 = topY * (1f - t0)
+                val y1 = topY * (1f - t1)
+                // Graceful parabolic plunge curve over the rock lip
+                val z0 = zTop + (zBottom - zTop) * (t0 * t0 * 0.45f + t0 * 0.55f)
+                val z1 = zTop + (zBottom - zTop) * (t1 * t1 * 0.45f + t1 * 0.55f)
+                val w0 = halfW * (0.72f + t0 * 0.65f)
+                val w1 = halfW * (0.72f + t1 * 0.65f)
+                val v0 = t0
+                val v1 = t1
+                // Outward (+Z) CCW quad
+                b.addFlatQuad(
+                    cx - w1, y1, z1, 0f, v1,
+                    cx + w1, y1, z1, 1f, v1,
+                    cx + w0, y0, z0, 1f, v0,
+                    cx - w0, y0, z0, 0f, v0,
+                )
+            }
+        }
+        // Iconic wide silky twin plunges flanking the central dark granite rock pillar
+        addCurvedCurtain(-3.8f, 2.35f, 17.6f, 0.2f, 3.0f)
+        addCurvedCurtain( 3.8f, 2.75f, 19.2f, 0.4f, 3.4f)
+        // Secondary thinner silky veil beside the main fall
+        addCurvedCurtain( 1.5f, 1.15f, 15.0f, 0.5f, 2.8f)
+        return b.build()
+    }
+
+    /** Soft layered billowing mist spray cards at the Twin Falls splash pool (`textures/waterfall_mist.png`). */
+    fun buildWaterfallMistPlumes(): TexturedMeshData {
+        val b = TexturedMeshBuilder(512)
+        val puffs = arrayOf(
+            // [cx, cy, cz, halfW, halfH]
+            floatArrayOf(-4.2f, 2.0f, 3.3f, 4.8f, 2.8f),
+            floatArrayOf(-1.6f, 1.4f, 3.7f, 4.2f, 2.2f),
+            floatArrayOf( 2.2f, 1.8f, 3.8f, 5.0f, 2.6f),
+            floatArrayOf( 4.6f, 2.3f, 3.6f, 5.2f, 3.1f),
+            floatArrayOf( 0.4f, 2.7f, 3.2f, 4.5f, 2.5f),
+        )
+        for (p in puffs) {
+            val cx = p[0]; val cy = p[1]; val cz = p[2]; val hw = p[3]; val hh = p[4]
+            b.addFlatQuad(
+                cx - hw, cy - hh * 0.45f, cz, 0f, 1f,
+                cx + hw, cy - hh * 0.45f, cz, 1f, 1f,
+                cx + hw, cy + hh,         cz, 1f, 0f,
+                cx - hw, cy + hh,         cz, 0f, 0f,
+            )
+        }
         return b.build()
     }
 
@@ -765,24 +948,24 @@ object LowPolyMeshes {
         return b.build()
     }
 
-    /** Tall, slender, dense 6-tiered Norwegian alpine spruce/pine tree. */
+    /** Tall, slender, rich deep-emerald 6-tiered Norwegian alpine spruce/pine tree. */
     fun buildPineTree(scale: Float = 1f, tintOffset: Float = 0f, seed: Float = 1f): MeshData {
         val b = MeshBuilder(896)
-        val trunk = ColorRgb(0.30f, 0.20f, 0.13f)
+        val trunk = ColorRgb(0.24f, 0.16f, 0.10f)
         val leafDark = ColorRgb(
-            (0.11f + tintOffset).coerceIn(0.05f, 0.34f),
-            (0.26f + tintOffset).coerceIn(0.13f, 0.50f),
-            0.15f,
+            (0.07f + tintOffset).coerceIn(0.04f, 0.26f),
+            (0.19f + tintOffset).coerceIn(0.10f, 0.42f),
+            0.12f,
         )
         val leafMid = ColorRgb(
-            (0.16f + tintOffset).coerceIn(0.08f, 0.40f),
-            (0.36f + tintOffset).coerceIn(0.18f, 0.60f),
-            0.18f,
+            (0.12f + tintOffset).coerceIn(0.06f, 0.34f),
+            (0.29f + tintOffset).coerceIn(0.15f, 0.52f),
+            0.15f,
         )
         val leafLit = ColorRgb(
-            (0.23f + tintOffset).coerceIn(0.10f, 0.48f),
-            (0.45f + tintOffset).coerceIn(0.24f, 0.68f),
-            0.22f,
+            (0.18f + tintOffset).coerceIn(0.08f, 0.42f),
+            (0.38f + tintOffset).coerceIn(0.20f, 0.60f),
+            0.19f,
         )
         b.addCylinder(0f, -0.4f * scale, 0f, 0.26f * scale, 0.12f * scale, 2.2f * scale, 5, trunk)
         b.addIrregularCone(0f, 1.15f * scale, 0f, 1.72f * scale, 2.55f * scale, 7, seed + 0.3f, leafMid, leafDark)

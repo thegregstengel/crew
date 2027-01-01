@@ -4,6 +4,15 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.01.8]
+
+- Full-screen Regatta Cockpit concept-art fidelity overhaul (HUD + Textured OpenGL ES 3.0 + Fjord Terrain + UV-Mapped Hero Character):
+  - **Pixel-exact 1920×1080 (160 dpi) HUD overlays:** Rescaled all cockpit glass panels to match concept-art proportions — `146dp` frosted bottom dock with 5 individual rounded inner metric tiles & bold 46–54sp typography, `652dp` top broadcast banner with glowing cyan top accent strip & hanging rank pill, full-size `272dp` left `POWER CURVE` (smooth glowing cubic Bezier spline) & `STROKE` (Catch upper / Finish lower) + `DRAG` rail, and tall `276×506dp` `RACE MAP`.
+  - **Textured OpenGL ES 3.0 pipeline (`TextureLoader`, `TexturedMesh`, `ObjLoader`):** Added mipmapped `GL_TEXTURE_2D` asset loading and pre-baked seamless normal/foam/cascade/mist/hero PNG textures.
+  - **Normal-mapped fjord water:** Replaced smooth sine-wave blobs with dual-layer scrolling pre-baked high-frequency ripple normal maps, realistic dark alpine cliff/pine shore reflections, fine crisp sunlight sparkle glints, and lacy organic wake & oar-blade splash foam centered right on the spoon blades.
+  - **Silky alpha-blended Twin Falls & dramatic fjord cliffs:** Rebuilt steep craggy dark-taupe/slate fjord walls rising sharply from the water, increased shoreline granite boulders & rich dark-emerald pine forest density, and replaced solid waterfall rectangles with curved alpha-blended scrolling cascade curtains + churning billowing base mist plumes.
+  - **UV-mapped sculpted hero torso:** Bound the 16-sided faceted anatomical torso to a 512×512 anti-aliased racerback singlet texture (`rower_torso_uv.png`) featuring razor-sharp `CREW` typography, smooth curved turquoise/ocean-teal/navy paneling, and baked spine & waist ambient occlusion.
+
 ## [2027.01.01.7]
 
 - Real-tablet concept-art perfection pass on hero rower, boat & oars:

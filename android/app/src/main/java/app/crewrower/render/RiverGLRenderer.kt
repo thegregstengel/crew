@@ -63,6 +63,7 @@ data class RiverSceneState(
  * - Cached GLSL uniform locations for minimal per-frame GC allocation on mobile GPUs
  */
 class RiverGLRenderer(
+    private val context: Context,
     private val pack: WaterwayPack,
     private val spline: RiverSpline,
     private val repository: WaterwayRepository,
@@ -75,15 +76,24 @@ class RiverGLRenderer(
         val endM: Float,
         val terrain: GpuMesh,
         val water: GpuMesh,
-        val waterfalls: GpuMesh,
+        val waterfalls: TexturedGpuMesh,
+        val mist: TexturedGpuMesh,
     )
 
     private var skyProg = 0
     private var lowPolyProg = 0
+    private var texturedProg = 0
     private var waterProg = 0
     private var waterfallProg = 0
     private var ghostProg = 0
     private var skyVbo = 0
+
+    // Mipmapped OpenGL ES 3.0 textures loaded from assets/textures/
+    private var waterNormalTex = 0
+    private var waterFoamTex = 0
+    private var waterfallCascadeTex = 0
+    private var waterfallMistTex = 0
+    private var rowerTorsoTex = 0
 
     // Cached GL uniform locations (zero per-frame string/JNI allocations)
     private var skyZenithLoc = -1
@@ -110,11 +120,24 @@ class RiverGLRenderer(
     private var wBoatPosLoc = -1
     private var wBoatDirLoc = -1
     private var wWakeStrengthLoc = -1
+    private var wWaterNormalLoc = -1
+    private var wWaterFoamLoc = -1
+
+    private var tmMvpLoc = -1
+    private var tmModelLoc = -1
+    private var tmAlbedoLoc = -1
+    private var tmTintLoc = -1
+    private var tmLightDirLoc = -1
+    private var tmSunColorLoc = -1
+    private var tmFogColorLoc = -1
+    private var tmFogDensityLoc = -1
+    private var tmCamPosLoc = -1
 
     private var wfModelLoc = -1
     private var wfMvpLoc = -1
     private var wfTimeLoc = -1
-    private var wfFoamColorLoc = -1
+    private var wfCascadeTexLoc = -1
+    private var wfScrollSpeedLoc = -1
     private var wfFogColorLoc = -1
     private var wfFogDensityLoc = -1
     private var wfCamPosLoc = -1
@@ -128,6 +151,9 @@ class RiverGLRenderer(
     private var boatHullMesh: GpuMesh? = null
     private var rowerLegsMesh: GpuMesh? = null
     private var rowerBodyMesh: GpuMesh? = null
+    private var rowerTorsoTexMesh: TexturedGpuMesh? = null
+    private var rowerHeadCapMesh: GpuMesh? = null
+    private var useTexturedTorso = true
     private var upperArmMesh: GpuMesh? = null
     private var forearmMesh: GpuMesh? = null
     private var oarInboardMesh: GpuMesh? = null
@@ -183,10 +209,17 @@ class RiverGLRenderer(
 
         skyProg = ShaderLibrary.linkProgram(ShaderLibrary.SKY_VERTEX, ShaderLibrary.SKY_FRAGMENT)
         lowPolyProg = ShaderLibrary.linkProgram(ShaderLibrary.LOWPOLY_VERTEX, ShaderLibrary.LOWPOLY_FRAGMENT)
+        texturedProg = ShaderLibrary.linkProgram(ShaderLibrary.TEXTURED_MODEL_VERTEX, ShaderLibrary.TEXTURED_MODEL_FRAGMENT)
         waterProg = ShaderLibrary.linkProgram(ShaderLibrary.WATER_VERTEX, ShaderLibrary.WATER_FRAGMENT)
-        waterfallProg = ShaderLibrary.linkProgram(ShaderLibrary.LOWPOLY_VERTEX, ShaderLibrary.WATERFALL_FRAGMENT)
+        waterfallProg = ShaderLibrary.linkProgram(ShaderLibrary.TEXTURED_MODEL_VERTEX, ShaderLibrary.WATERFALL_TEXTURED_FRAGMENT)
         ghostProg = ShaderLibrary.linkProgram(ShaderLibrary.LOWPOLY_VERTEX, ShaderLibrary.GHOST_FRAGMENT)
         cacheUniformLocations()
+
+        waterNormalTex = TextureLoader.loadAssetTexture(context, "textures/water_normal.png", wrapRepeat = true)
+        waterFoamTex = TextureLoader.loadAssetTexture(context, "textures/water_foam.png", wrapRepeat = true)
+        waterfallCascadeTex = TextureLoader.loadAssetTexture(context, "textures/waterfall_cascade.png", wrapRepeat = true)
+        waterfallMistTex = TextureLoader.loadAssetTexture(context, "textures/waterfall_mist.png", wrapRepeat = false)
+        rowerTorsoTex = TextureLoader.loadAssetTexture(context, "textures/rower_torso_uv.png", wrapRepeat = false)
 
         skyVbo = uploadSkyQuad()
         particles.initGpu()
@@ -199,9 +232,11 @@ class RiverGLRenderer(
                 endM = it.endM,
                 terrain = GpuMesh.upload(it.terrainMesh),
                 water = GpuMesh.upload(it.waterMesh),
-                waterfalls = GpuMesh.upload(it.waterfallMesh),
+                waterfalls = TexturedGpuMesh.upload(it.waterfallMesh),
+                mist = TexturedGpuMesh.upload(it.mistMesh),
             )
         }
+        rowerTorsoTexMesh = TexturedGpuMesh.upload(LowPolyMeshes.buildRowerTorsoTextured())
 
         upperArmMesh = GpuMesh.upload(LowPolyMeshes.buildArmSegment(0.080f, 0.062f, withHandCap = false))
         forearmMesh = GpuMesh.upload(LowPolyMeshes.buildArmSegment(0.058f, 0.039f, withHandCap = true))
@@ -252,11 +287,24 @@ class RiverGLRenderer(
         wBoatPosLoc = GLES30.glGetUniformLocation(waterProg, "uBoatPos")
         wBoatDirLoc = GLES30.glGetUniformLocation(waterProg, "uBoatDir")
         wWakeStrengthLoc = GLES30.glGetUniformLocation(waterProg, "uWakeStrength")
+        wWaterNormalLoc = GLES30.glGetUniformLocation(waterProg, "uWaterNormal")
+        wWaterFoamLoc = GLES30.glGetUniformLocation(waterProg, "uWaterFoam")
+
+        tmMvpLoc = GLES30.glGetUniformLocation(texturedProg, "uMvp")
+        tmModelLoc = GLES30.glGetUniformLocation(texturedProg, "uModel")
+        tmAlbedoLoc = GLES30.glGetUniformLocation(texturedProg, "uAlbedoTex")
+        tmTintLoc = GLES30.glGetUniformLocation(texturedProg, "uTint")
+        tmLightDirLoc = GLES30.glGetUniformLocation(texturedProg, "uLightDir")
+        tmSunColorLoc = GLES30.glGetUniformLocation(texturedProg, "uSunColor")
+        tmFogColorLoc = GLES30.glGetUniformLocation(texturedProg, "uFogColor")
+        tmFogDensityLoc = GLES30.glGetUniformLocation(texturedProg, "uFogDensity")
+        tmCamPosLoc = GLES30.glGetUniformLocation(texturedProg, "uCamPos")
 
         wfModelLoc = GLES30.glGetUniformLocation(waterfallProg, "uModel")
         wfMvpLoc = GLES30.glGetUniformLocation(waterfallProg, "uMvp")
         wfTimeLoc = GLES30.glGetUniformLocation(waterfallProg, "uTime")
-        wfFoamColorLoc = GLES30.glGetUniformLocation(waterfallProg, "uFoamColor")
+        wfCascadeTexLoc = GLES30.glGetUniformLocation(waterfallProg, "uCascadeTex")
+        wfScrollSpeedLoc = GLES30.glGetUniformLocation(waterfallProg, "uScrollSpeed")
         wfFogColorLoc = GLES30.glGetUniformLocation(waterfallProg, "uFogColor")
         wfFogDensityLoc = GLES30.glGetUniformLocation(waterfallProg, "uFogDensity")
         wfCamPosLoc = GLES30.glGetUniformLocation(waterfallProg, "uCamPos")
@@ -329,13 +377,14 @@ class RiverGLRenderer(
 
         val fwdX = sample.tangentX
         val fwdZ = sample.tangentZ
-        val camDistBack = 3.38f + surgePullback
+        // Exact framing matched to our full-size 146dp regatta-cockpit bottom dock (butt rests right on top, chevron peeks cleanly below!)
+        val camDistBack = 3.55f + surgePullback
         val camX = boatX - fwdX * camDistBack
-        val camY = 1.56f + bobY * 0.20f
+        val camY = 1.54f + bobY * 0.20f
         val camZ = boatZ - fwdZ * camDistBack
 
         val lookX = boatX + fwdX * 24f
-        val lookY = -0.60f
+        val lookY = -0.95f
         val lookZ = boatZ + fwdZ * 24f
 
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, lookX, lookY, lookZ, 0f, 1f, 0f)
@@ -363,11 +412,15 @@ class RiverGLRenderer(
         // 4. Draw soaring alpine birds (clean luminous sky matching Regatta Cockpit concept)
         drawCloudsAndBirds(boatX, boatZ, timeSec)
 
-        // 5. Draw animated cascading waterfalls
-        drawWaterfalls(minVisible, maxVisible, timeSec, camX, camY, camZ)
-
-        // 6. Draw animated reflective fjord water (with exact hull cutout so zero water enters cockpit)
+        // 5. Draw reflective normal-mapped fjord water FIRST, then alpha-blended waterfalls & mist plumes on top!
         GLES30.glUseProgram(waterProg)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, waterNormalTex)
+        GLES30.glUniform1i(wWaterNormalLoc, 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, waterFoamTex)
+        GLES30.glUniform1i(wWaterFoamLoc, 1)
+
         GLES30.glUniformMatrix4fv(wMvpLoc, 1, false, vpMatrix, 0)
         GLES30.glUniform1f(wTimeLoc, timeSec)
         GLES30.glUniform1f(
@@ -387,12 +440,15 @@ class RiverGLRenderer(
         GLES30.glUniform2f(wBoatDirLoc, fwdX, fwdZ)
         GLES30.glUniform1f(
             wWakeStrengthLoc,
-            (0.45f + visualSpeedMps * 0.16f + smoothedWatts / 320f).coerceIn(0.35f, 1.35f),
+            (0.50f + visualSpeedMps * 0.16f + smoothedWatts / 320f).coerceIn(0.45f, 1.35f),
         )
         for (chunk in chunks) {
             if (chunk.endM < minVisible || chunk.startM > maxVisible) continue
             chunk.water.draw()
         }
+
+        // 6. Draw silky alpha-blended cascading waterfalls + billowing base mist plumes
+        drawWaterfalls(minVisible, maxVisible, timeSec, camX, camY, camZ)
 
         // 7. Draw player shell (with dynamic drive bow-lift & subtle rapids roll), leaning rower, IK arms & oars
         val driveSurgePitch = if (state.strokePhase == StrokePhase.Drive) {
@@ -434,22 +490,51 @@ class RiverGLRenderer(
         camY: Float,
         camZ: Float,
     ) {
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDepthMask(false)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+
+        // 1. Silky scrolling waterfall cascade ribbons
         GLES30.glUseProgram(waterfallProg)
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         GLES30.glUniformMatrix4fv(wfModelLoc, 1, false, modelMatrix, 0)
         GLES30.glUniformMatrix4fv(wfMvpLoc, 1, false, mvpMatrix, 0)
         GLES30.glUniform1f(wfTimeLoc, timeSec)
-        GLES30.glUniform3f(wfFoamColorLoc, pack.water.foam.r, pack.water.foam.g, pack.water.foam.b)
+        GLES30.glUniform1f(wfScrollSpeedLoc, 0.88f)
         GLES30.glUniform3f(wfFogColorLoc, pack.sky.fog.r, pack.sky.fog.g, pack.sky.fog.b)
         GLES30.glUniform1f(wfFogDensityLoc, pack.sky.fogDensity)
         GLES30.glUniform3f(wfCamPosLoc, camX, camY, camZ)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, waterfallCascadeTex)
+        GLES30.glUniform1i(wfCascadeTexLoc, 0)
         for (chunk in chunks) {
             if (chunk.endM < minVisible || chunk.startM > maxVisible) continue
-            if (chunk.waterfalls.vertexCount > 0) {
-                chunk.waterfalls.draw()
-            }
+            if (chunk.waterfalls.vertexCount > 0) chunk.waterfalls.draw()
         }
+
+        // 2. Soft billowing mist plumes churning at the splash pool
+        GLES30.glUseProgram(texturedProg)
+        GLES30.glUniformMatrix4fv(tmModelLoc, 1, false, modelMatrix, 0)
+        GLES30.glUniformMatrix4fv(tmMvpLoc, 1, false, mvpMatrix, 0)
+        GLES30.glUniform3f(tmTintLoc, 1f, 1f, 1f)
+        GLES30.glUniform3f(tmLightDirLoc, -0.36f, 0.80f, -0.48f)
+        GLES30.glUniform3f(tmSunColorLoc, pack.sky.sun.r, pack.sky.sun.g, pack.sky.sun.b)
+        GLES30.glUniform3f(tmFogColorLoc, pack.sky.fog.r, pack.sky.fog.g, pack.sky.fog.b)
+        GLES30.glUniform1f(tmFogDensityLoc, pack.sky.fogDensity)
+        GLES30.glUniform3f(tmCamPosLoc, camX, camY, camZ)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, waterfallMistTex)
+        GLES30.glUniform1i(tmAlbedoLoc, 0)
+        for (chunk in chunks) {
+            if (chunk.endM < minVisible || chunk.startM > maxVisible) continue
+            if (chunk.mist.vertexCount > 0) chunk.mist.draw()
+        }
+
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glDepthMask(true)
+        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
     private fun drawCloudsAndBirds(boatX: Float, boatZ: Float, timeSec: Float) {
@@ -520,7 +605,29 @@ class RiverGLRenderer(
         System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
         Matrix.translateM(modelMatrix, 0, 0f, hipY, seatSlideZ)
         Matrix.rotateM(modelMatrix, 0, torsoPitchDeg, 1f, 0f, 0f)
-        drawLowPolyMesh(rowerBodyMesh)
+        if (useTexturedTorso && rowerTorsoTex != 0) {
+            // Render crisp UV-mapped hero torso with baked muscle AO & anti-aliased "CREW" texture!
+            GLES30.glUseProgram(texturedProg)
+            Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+            GLES30.glUniformMatrix4fv(tmModelLoc, 1, false, modelMatrix, 0)
+            GLES30.glUniformMatrix4fv(tmMvpLoc, 1, false, mvpMatrix, 0)
+            GLES30.glUniform3f(tmTintLoc, 1f, 1f, 1f)
+            GLES30.glUniform3f(tmLightDirLoc, -0.36f, 0.80f, -0.48f)
+            GLES30.glUniform3f(tmSunColorLoc, pack.sky.sun.r, pack.sky.sun.g, pack.sky.sun.b)
+            GLES30.glUniform3f(tmFogColorLoc, pack.sky.fog.r, pack.sky.fog.g, pack.sky.fog.b)
+            GLES30.glUniform1f(tmFogDensityLoc, pack.sky.fogDensity)
+            GLES30.glUniform3f(tmCamPosLoc, camX, camY, camZ)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rowerTorsoTex)
+            GLES30.glUniform1i(tmAlbedoLoc, 0)
+            rowerTorsoTexMesh?.draw()
+            // Restore lowPolyProg for head/cap, dynamic arms & oars
+            GLES30.glUseProgram(lowPolyProg)
+            bindCommonLighting(camX, camY, camZ)
+            drawLowPolyMesh(rowerHeadCapMesh)
+        } else {
+            drawLowPolyMesh(rowerBodyMesh)
+        }
 
         // 3. Complete 100% collinear sculling oars + seamless 6-station faceted anatomical IK arms (zero seams!)
         val sweepDeg = 10f - smoothedHandle * 28f
@@ -821,10 +928,13 @@ class RiverGLRenderer(
         boatHullMesh?.release()
         rowerLegsMesh?.release()
         rowerBodyMesh?.release()
+        rowerHeadCapMesh?.release()
         leftOarMesh?.release()
         rightOarMesh?.release()
 
         val jerseyColor = ColorRgb.fromHex(state.jerseyColorHex)
+        val capColor = ColorRgb.fromHex(state.capColorHex)
+        useTexturedTorso = state.jerseyColorHex.equals("#1D78B4", ignoreCase = true)
         boatHullMesh = GpuMesh.upload(
             LowPolyMeshes.buildBoatHull(
                 hullColor = ColorRgb.fromHex(state.hullColorHex),
@@ -836,9 +946,10 @@ class RiverGLRenderer(
         rowerBodyMesh = GpuMesh.upload(
             LowPolyMeshes.buildRowerUpperBody(
                 jerseyColor = jerseyColor,
-                capColor = ColorRgb.fromHex(state.capColorHex),
+                capColor = capColor,
             ),
         )
+        rowerHeadCapMesh = GpuMesh.upload(LowPolyMeshes.buildRowerHeadAndCap(capColor))
         val blade = ColorRgb.fromHex(state.bladeColorHex)
         rightOarMesh = GpuMesh.upload(LowPolyMeshes.buildOarOutboard(blade, 1f))
         leftOarMesh = GpuMesh.upload(LowPolyMeshes.buildOarOutboard(blade, -1f))
@@ -872,7 +983,7 @@ class RiverSurfaceView(
         // Render 3D scene at 720p hardware-upscaled while Compose HUD stays crisp native 1080p (~2.25x GPU boost!)
         holder.setFixedSize(1280, 720)
         preserveEGLContextOnPause = true
-        setRenderer(RiverGLRenderer(pack, spline, repository, stateRef, onGhostTagsProjected))
+        setRenderer(RiverGLRenderer(context, pack, spline, repository, stateRef, onGhostTagsProjected))
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 }

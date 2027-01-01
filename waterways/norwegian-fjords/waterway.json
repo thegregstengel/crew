@@ -17,18 +17,18 @@
     "fogDensity": 0.0036
   },
   "water": {
-    "shallow": "#1B94A0",
-    "deep": "#116676",
-    "foam": "#F0FBFF",
-    "flowSpeed": 1.25,
-    "waveHeight": 0.14
+    "shallow": "#1A858E",
+    "deep": "#0E5260",
+    "foam": "#F2FBFF",
+    "flowSpeed": 1.15,
+    "waveHeight": 0.11
   },
   "terrain": {
-    "bankLow": "#5E7B48",
-    "bankMid": "#7B6E62",
-    "bankHigh": "#6E7985",
-    "snowCap": "#F4F8FC",
-    "roughness": 1.35
+    "bankLow": "#4B6439",
+    "bankMid": "#6F5E50",
+    "bankHigh": "#5B6774",
+    "snowCap": "#F3F8FC",
+    "roughness": 1.55
   },
   "waypoints": [
     { "distanceM": 0,    "x": 0.0,   "width": 36.0, "bankHeight": 28.0 },

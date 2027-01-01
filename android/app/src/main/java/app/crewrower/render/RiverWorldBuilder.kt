@@ -25,14 +25,15 @@ import kotlin.random.Random
 object RiverWorldBuilder {
     const val CHUNK_LENGTH_M = 240f
 
-    private val BANK_RINGS = floatArrayOf(0.49f, 0.56f, 0.74f, 1.08f, 1.58f, 2.35f, 3.55f)
+    private val BANK_RINGS = floatArrayOf(0.495f, 0.545f, 0.69f, 0.98f, 1.44f, 2.18f, 3.35f)
 
     data class WorldChunk(
         val startM: Float,
         val endM: Float,
         val terrainMesh: MeshData,
         val waterMesh: MeshData,
-        val waterfallMesh: MeshData,
+        val waterfallMesh: TexturedMeshData,
+        val mistMesh: TexturedMeshData,
     )
 
     fun buildChunks(
@@ -58,18 +59,19 @@ object RiverWorldBuilder {
 
         while (start < totalLen) {
             val end = (start + CHUNK_LENGTH_M).coerceAtMost(totalLen)
-            val terrain = MeshBuilder(8192)
+            val terrain = MeshBuilder(12288)
             val water = MeshBuilder(4096)
-            val waterfalls = MeshBuilder(1024)
+            val waterfalls = TexturedMeshBuilder(1024)
+            val mist = TexturedMeshBuilder(512)
 
             buildRiverAndBanks(pack, spline, start, end, terrain, water)
             placeProceduralScenery(
                 pack, spline, start, end, chunkIdx,
                 terrain, pineVariants, birchGreen, birchAutumn, boulderCache, lanternCache,
             )
-            placeLandmarks(pack, spline, start, end, terrain, waterfalls, repository, customGlbCache)
+            placeLandmarks(pack, spline, start, end, terrain, waterfalls, mist, repository, customGlbCache)
 
-            chunks.add(WorldChunk(start, end, terrain.build(), water.build(), waterfalls.build()))
+            chunks.add(WorldChunk(start, end, terrain.build(), water.build(), waterfalls.build(), mist.build()))
             start = end
             chunkIdx++
         }
@@ -194,16 +196,16 @@ object RiverWorldBuilder {
     }
 
     private fun bankElevation(ring: Int, distM: Float, bankHeight: Float, side: Float, roughness: Float): Float {
-        if (ring == 0) return -0.9f
+        if (ring == 0) return -1.2f
         val rNoise = ridgedNoise(distM, side, ring)
-        val modulation = (0.55f + 0.85f * rNoise * roughness).coerceIn(0.32f, 2.05f)
+        val modulation = (0.58f + 0.92f * rNoise * roughness).coerceIn(0.38f, 2.15f)
         return when (ring) {
-            1 -> 0.8f + 1.3f * modulation
-            2 -> 2.4f + bankHeight * 0.18f * modulation
-            3 -> bankHeight * 0.48f * modulation
-            4 -> bankHeight * 0.98f * modulation
-            5 -> bankHeight * 1.55f * modulation
-            else -> bankHeight * 2.15f * modulation
+            1 -> 2.4f + 2.4f * modulation
+            2 -> 6.8f + bankHeight * 0.28f * modulation
+            3 -> bankHeight * 0.68f * modulation
+            4 -> bankHeight * 1.18f * modulation
+            5 -> bankHeight * 1.75f * modulation
+            else -> bankHeight * 2.45f * modulation
         }
     }
 
@@ -235,22 +237,23 @@ object RiverWorldBuilder {
         jitter: Float,
         t: app.crewrower.waterway.TerrainPalette,
     ): ColorRgb {
-        val normH = (h / bankHeight.coerceAtLeast(12f)).coerceIn(0f, 2.2f)
+        val normH = (h / bankHeight.coerceAtLeast(12f)).coerceIn(0f, 2.4f)
+        val darkCliff = ColorRgb(t.bankMid.r * 0.72f, t.bankMid.g * 0.70f, t.bankMid.b * 0.72f)
         val base = when {
-            // Natural grassy/mossy shore slope meeting the water (zero concrete canal strip!)
-            ring == 0 -> lerpColor(t.bankLow, t.bankMid, (slope * 0.65f).coerceIn(0.10f, 0.55f))
-            // High snowfields & crisp snow-capped alpine ridges
-            normH > 1.02f -> t.snowCap
-            normH > 0.78f && slope < 0.76f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.78f) / 0.24f).coerceIn(0f, 1f))
-            // Steep fjord cliffs expose warm granite/slate rock facets
-            slope > 0.48f && normH > 0.14f -> lerpColor(t.bankMid, t.bankHigh, ((normH - 0.14f) / 0.62f).coerceIn(0f, 1f))
-            // Lush lower alpine meadow ledges
-            normH < 0.30f -> t.bankLow
-            normH < 0.64f -> lerpColor(t.bankLow, t.bankMid, ((normH - 0.30f) / 0.34f).coerceIn(0f, 1f))
+            // Craggy dark rocky shoreline & mossy fjord cliff base meeting the water
+            ring == 0 -> lerpColor(darkCliff, t.bankLow, if (slope > 0.55f) 0.18f else 0.52f)
+            // High snowfields & crisp faceted snow-capped alpine peaks
+            normH > 1.05f -> t.snowCap
+            normH > 0.76f && slope < 0.82f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.76f) / 0.29f).coerceIn(0f, 1f))
+            // Steep dramatic faceted taupe/brown/slate fjord cliff faces!
+            slope > 0.44f && normH > 0.10f -> lerpColor(darkCliff, t.bankMid, ((normH - 0.10f) / 0.65f).coerceIn(0f, 1f))
+            // Rich alpine spruce-meadow benches between cliff faces
+            normH < 0.34f -> lerpColor(t.bankLow, t.bankMid, 0.24f)
+            normH < 0.68f -> lerpColor(t.bankMid, t.bankHigh, ((normH - 0.34f) / 0.34f).coerceIn(0f, 1f))
             else -> t.bankHigh
         }
-        val ao = if (ring == 0) 0.90f else 1.0f
-        val mult = (ao + jitter).coerceIn(0.72f, 1.15f)
+        val ao = if (ring == 0) 0.84f else 1.0f
+        val mult = (ao + jitter * 1.35f).coerceIn(0.68f, 1.18f)
         return ColorRgb(
             (base.r * mult).coerceIn(0f, 1f),
             (base.g * mult).coerceIn(0f, 1f),
@@ -272,19 +275,19 @@ object RiverWorldBuilder {
         lantern: MeshData,
     ) {
         val rng = Random(pack.id.hashCode() * 31 + chunkIdx * 997)
-        val treeCount = (64 * pack.scenery.treeDensity).toInt().coerceIn(0, 96)
+        val treeCount = (92 * pack.scenery.treeDensity).toInt().coerceIn(0, 128)
         for (i in 0 until treeCount) {
             val d = startM + rng.nextFloat() * (endM - startM)
             if (d < -10f) continue
             val s = spline.sampleAt(d.coerceAtLeast(0f))
             val side = if (rng.nextBoolean()) 1f else -1f
-            // Dense layered pine clusters from shoreline ledges up to mid-cliff timberline
-            val ringFactor = 0.55f + rng.nextFloat() * 0.78f
+            // Dense layered pine forests blanketing shoreline benches and cliff shelves!
+            val ringFactor = 0.525f + rng.nextFloat() * 0.68f
             val x = s.x + side * (s.width * ringFactor)
-            val y = interpolateBankElevation(ringFactor, d, s.bankHeight, side, pack.terrain.roughness) - 0.45f
-            if (y > s.bankHeight * 0.74f) continue
+            val y = interpolateBankElevation(ringFactor, d, s.bankHeight, side, pack.terrain.roughness) - 0.65f
+            if (y > s.bankHeight * 0.78f) continue
 
-            val scale = 0.72f + rng.nextFloat() * 1.10f
+            val scale = 0.68f + rng.nextFloat() * 1.15f
             val yaw = rng.nextFloat() * (2f * PI.toFloat())
             val mesh = when (pack.scenery.treeStyle) {
                 TreeStyle.Pine -> pineVariants[rng.nextInt(pineVariants.size)]
@@ -298,17 +301,17 @@ object RiverWorldBuilder {
             terrain.appendTransformed(mesh, x, max(y, 0.5f), -d, scale, yaw)
         }
 
-        // Jagged shoreline boulders clustered right along the water's edge
-        val rockCount = (14 * pack.scenery.rockDensity).toInt().coerceIn(0, 28)
+        // Prominent angular dark granite shoreline boulders framing both river edges!
+        val rockCount = (24 * pack.scenery.rockDensity).toInt().coerceIn(0, 38)
         for (i in 0 until rockCount) {
             val d = startM + rng.nextFloat() * (endM - startM)
             if (d < -5f) continue
             val s = spline.sampleAt(d.coerceAtLeast(0f))
             val side = if (rng.nextBoolean()) 1f else -1f
-            val ringFactor = 0.50f + rng.nextFloat() * 0.14f
+            val ringFactor = 0.485f + rng.nextFloat() * 0.12f
             val x = s.x + side * (s.width * ringFactor)
-            val scale = 0.55f + rng.nextFloat() * 0.95f
-            terrain.appendTransformed(boulder, x, -0.25f, -d, scale, rng.nextFloat() * 6.28f)
+            val scale = 0.65f + rng.nextFloat() * 1.25f
+            terrain.appendTransformed(boulder, x, -0.35f, -d, scale, rng.nextFloat() * 6.28f)
         }
 
         val lanternStep = pack.scenery.lanternSpacingM
@@ -332,7 +335,8 @@ object RiverWorldBuilder {
         startM: Float,
         endM: Float,
         terrain: MeshBuilder,
-        waterfalls: MeshBuilder,
+        waterfalls: TexturedMeshBuilder,
+        mist: TexturedMeshBuilder,
         repository: WaterwayRepository,
         glbCache: MutableMap<String, MeshData?>,
     ) {
@@ -354,7 +358,8 @@ object RiverWorldBuilder {
             val yawRad = Math.toRadians(lm.yawDeg.toDouble()).toFloat()
             if (lm.type == LandmarkType.Waterfall && lm.modelPath == null) {
                 terrain.appendTransformed(LowPolyMeshes.buildWaterfallCliff(), x, y, -lm.distanceM, lm.scale, yawRad)
-                waterfalls.appendTransformed(LowPolyMeshes.buildWaterfallCascade(lm.color), x, y, -lm.distanceM, lm.scale, yawRad)
+                waterfalls.appendTransformed(LowPolyMeshes.buildTexturedWaterfallCascade(), x, y, -lm.distanceM, lm.scale, yawRad)
+                mist.appendTransformed(LowPolyMeshes.buildWaterfallMistPlumes(), x, y, -lm.distanceM, lm.scale, yawRad)
                 continue
             }
             val mesh = if (lm.modelPath != null) {
