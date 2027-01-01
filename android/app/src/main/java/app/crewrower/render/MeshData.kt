@@ -352,6 +352,140 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         }
     }
 
+    /**
+     * Smooth-shaded loft between two rings with radial outward vertex normals (gives sleek
+     * stylized organic shading on the hero rower's torso, neck, and shoulders while keeping
+     * mountains crisp flat-shaded!).
+     */
+    fun addSmoothLoftRings(
+        ring0: Array<FloatArray>,
+        c0x: Float, c0y: Float, c0z: Float,
+        ring1: Array<FloatArray>,
+        c1x: Float, c1y: Float, c1z: Float,
+        color0: ColorRgb,
+        color1: ColorRgb = color0,
+    ) {
+        val n = ring0.size
+        fun norm(p: FloatArray, cx: Float, cy: Float, cz: Float): FloatArray {
+            var nx = p[0] - cx
+            var ny = (p[1] - cy) * 0.25f
+            var nz = p[2] - cz
+            val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-5f)
+            nx /= l; ny /= l; nz /= l
+            return floatArrayOf(nx, ny, nz)
+        }
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val a0 = ring0[i]; val a1 = ring0[j]
+            val b0 = ring1[i]; val b1 = ring1[j]
+            val na0 = norm(a0, c0x, c0y, c0z); val na1 = norm(a1, c0x, c0y, c0z)
+            val nb0 = norm(b0, c1x, c1y, c1z); val nb1 = norm(b1, c1x, c1y, c1z)
+            putVertex(a0[0], a0[1], a0[2], na0[0], na0[1], na0[2], color0.r, color0.g, color0.b)
+            putVertex(a1[0], a1[1], a1[2], na1[0], na1[1], na1[2], color0.r, color0.g, color0.b)
+            putVertex(b1[0], b1[1], b1[2], nb1[0], nb1[1], nb1[2], color1.r, color1.g, color1.b)
+
+            putVertex(a0[0], a0[1], a0[2], na0[0], na0[1], na0[2], color0.r, color0.g, color0.b)
+            putVertex(b1[0], b1[1], b1[2], nb1[0], nb1[1], nb1[2], color1.r, color1.g, color1.b)
+            putVertex(b0[0], b0[1], b0[2], nb0[0], nb0[1], nb0[2], color1.r, color1.g, color1.b)
+        }
+    }
+
+    /** Smooth-shaded ellipsoid with analytic surface normals (ideal for hero head, cap, deltoids). */
+    fun addSmoothEllipsoid(
+        cx: Float, cy: Float, cz: Float,
+        rx: Float, ry: Float, rz: Float,
+        latSteps: Int,
+        lonSteps: Int,
+        topColor: ColorRgb,
+        bottomColor: ColorRgb = topColor,
+    ) {
+        fun vert(lat: Int, lon: Int): FloatArray {
+            val phi = (-0.5 * PI + PI * lat.toDouble() / latSteps).toFloat()
+            val theta = (2.0 * PI * (lon % lonSteps).toDouble() / lonSteps).toFloat()
+            val cPhi = cos(phi); val sPhi = sin(phi)
+            val cTh = cos(theta); val sTh = sin(theta)
+            val px = cx + cPhi * cTh * rx
+            val py = cy + sPhi * ry
+            val pz = cz + cPhi * sTh * rz
+            var nx = cPhi * cTh / rx.coerceAtLeast(1e-4f)
+            var ny = sPhi / ry.coerceAtLeast(1e-4f)
+            var nz = cPhi * sTh / rz.coerceAtLeast(1e-4f)
+            val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-5f)
+            nx /= l; ny /= l; nz /= l
+            val t = (lat.toFloat() / latSteps).coerceIn(0f, 1f)
+            val r = bottomColor.r + (topColor.r - bottomColor.r) * t
+            val g = bottomColor.g + (topColor.g - bottomColor.g) * t
+            val b = bottomColor.b + (topColor.b - bottomColor.b) * t
+            return floatArrayOf(px, py, pz, nx, ny, nz, r, g, b)
+        }
+        fun emit(v: FloatArray) = putVertex(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])
+
+        for (lat in 0 until latSteps) {
+            for (lon in 0 until lonSteps) {
+                val p00 = vert(lat, lon)
+                val p01 = vert(lat, lon + 1)
+                val p10 = vert(lat + 1, lon)
+                val p11 = vert(lat + 1, lon + 1)
+                if (lat == 0) {
+                    emit(p00); emit(p10); emit(p11)
+                } else if (lat == latSteps - 1) {
+                    emit(p00); emit(p10); emit(p01)
+                } else {
+                    emit(p00); emit(p10); emit(p11)
+                    emit(p00); emit(p11); emit(p01)
+                }
+            }
+        }
+    }
+
+    /** Smooth-shaded tapered 3D tube with radial normals (for sculpted muscular arms, neck & grips). */
+    fun addSmoothTaperedTube(
+        x0: Float, y0: Float, z0: Float,
+        x1: Float, y1: Float, z1: Float,
+        r0: Float, r1: Float,
+        sides: Int,
+        color0: ColorRgb,
+        color1: ColorRgb = color0,
+    ) {
+        val dx = x1 - x0; val dy = y1 - y0; val dz = z1 - z0
+        val len = sqrt(dx * dx + dy * dy + dz * dz)
+        if (len < 1e-5f) return
+        val ax = dx / len; val ay = dy / len; val az = dz / len
+        val refX = if (abs(ay) < 0.9f) 0f else 1f
+        val refY = if (abs(ay) < 0.9f) 1f else 0f
+        var ux = -az * refY
+        var uy = az * refX
+        var uz = ax * refY - ay * refX
+        val uLen = sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(1e-5f)
+        ux /= uLen; uy /= uLen; uz /= uLen
+        val vx = ay * uz - az * uy
+        val vy = az * ux - ax * uz
+        val vz = ax * uy - ay * ux
+
+        val step = (2.0 * PI / sides).toFloat()
+        for (i in 0 until sides) {
+            val a0 = i * step
+            val a1 = (i + 1) * step
+            val c0 = cos(a0); val s0 = sin(a0)
+            val c1 = cos(a1); val s1 = sin(a1)
+            val d0x = ux * c0 + vx * s0; val d0y = uy * c0 + vy * s0; val d0z = uz * c0 + vz * s0
+            val d1x = ux * c1 + vx * s1; val d1y = uy * c1 + vy * s1; val d1z = uz * c1 + vz * s1
+
+            val p00x = x0 + d0x * r0; val p00y = y0 + d0y * r0; val p00z = z0 + d0z * r0
+            val p01x = x0 + d1x * r0; val p01y = y0 + d1y * r0; val p01z = z0 + d1z * r0
+            val p10x = x1 + d0x * r1; val p10y = y1 + d0y * r1; val p10z = z1 + d0z * r1
+            val p11x = x1 + d1x * r1; val p11y = y1 + d1y * r1; val p11z = z1 + d1z * r1
+
+            putVertex(p00x, p00y, p00z, d0x, d0y, d0z, color0.r, color0.g, color0.b)
+            putVertex(p01x, p01y, p01z, d1x, d1y, d1z, color0.r, color0.g, color0.b)
+            putVertex(p11x, p11y, p11z, d1x, d1y, d1z, color1.r, color1.g, color1.b)
+
+            putVertex(p00x, p00y, p00z, d0x, d0y, d0z, color0.r, color0.g, color0.b)
+            putVertex(p11x, p11y, p11z, d1x, d1y, d1z, color1.r, color1.g, color1.b)
+            putVertex(p10x, p10y, p10z, d0x, d0y, d0z, color1.r, color1.g, color1.b)
+        }
+    }
+
     fun appendTransformed(
         source: MeshData,
         tx: Float, ty: Float, tz: Float,

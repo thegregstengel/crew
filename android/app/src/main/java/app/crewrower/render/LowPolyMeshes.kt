@@ -218,126 +218,168 @@ object LowPolyMeshes {
     }
 
     /**
-     * Sculpted athletic low-poly rower torso, broad faceted shoulders, muscular arms,
-     * angled forearms, hands, neck, rounded head, and curved-brim sport cap.
-     * Pivoted at hip origin (y = 0.24 above hull waterline).
+     * Smooth-shaded sculpted athletic rower: dark rowing shorts, V-tapered muscular back,
+     * two-tone racing singlet with crisp stylized "CREW" back lettering, strong trapezius
+     * sloping cleanly into a proportionate neck, smooth rounded head, subtle ears, short
+     * dark hair nape, and snug curved-brim athletic cap.
      */
     fun buildRowerUpperBody(jerseyColor: ColorRgb, capColor: ColorRgb): MeshData {
-        val b = MeshBuilder(2048)
-        val skin = ColorRgb(0.85f, 0.65f, 0.50f)
-        val skinShade = ColorRgb(0.75f, 0.55f, 0.42f)
-        val darkTrou = ColorRgb(0.11f, 0.15f, 0.21f)
-        val jerseyDark = shade(jerseyColor, 0.68f)
-        val jerseyBright = ColorRgb(
-            (jerseyColor.r * 1.32f).coerceAtMost(0.95f),
-            (jerseyColor.g * 1.32f).coerceAtMost(0.98f),
-            (jerseyColor.b * 1.24f).coerceAtMost(1.0f),
+        val b = MeshBuilder(4096)
+        val skin = ColorRgb(0.86f, 0.64f, 0.48f)
+        val skinWarm = ColorRgb(0.79f, 0.56f, 0.41f)
+        val darkTrou = ColorRgb(0.11f, 0.14f, 0.20f)
+        val jerseyNavy = shade(jerseyColor, 0.58f)
+        val jerseyMid = jerseyColor
+        val jerseyCyan = ColorRgb(
+            (jerseyColor.r * 1.38f + 0.04f).coerceAtMost(0.95f),
+            (jerseyColor.g * 1.38f + 0.10f).coerceAtMost(0.98f),
+            (jerseyColor.b * 1.24f + 0.06f).coerceAtMost(1.0f),
         )
-        val stripe = ColorRgb(0.93f, 0.97f, 1.0f)
-        val hair = ColorRgb(0.16f, 0.12f, 0.10f)
+        val white = ColorRgb(0.95f, 0.98f, 1.0f)
+        val hair = ColorRgb(0.18f, 0.13f, 0.10f)
 
-        // Athletic V-tapered 12-sided lofted torso from hips (y=0.02) -> waist -> lats -> shoulders (y=0.54)
-        val torsoLevels = arrayOf(
-            floatArrayOf(0.02f, 0.168f, 0.115f,  0.01f),
-            floatArrayOf(0.14f, 0.158f, 0.106f,  0.00f),
-            floatArrayOf(0.28f, 0.205f, 0.122f, -0.01f),
-            floatArrayOf(0.43f, 0.250f, 0.128f, -0.01f),
-            floatArrayOf(0.53f, 0.222f, 0.108f, -0.01f),
+        // 7-station smooth athletic V-tapered torso (hips -> trim waist -> lats -> broad upper back -> collar)
+        val levels = arrayOf(
+            // [y, halfWidthX, halfDepthZ, centerZ]
+            floatArrayOf(0.01f, 0.168f, 0.118f,  0.012f),
+            floatArrayOf(0.10f, 0.156f, 0.108f,  0.004f),
+            floatArrayOf(0.20f, 0.172f, 0.112f, -0.002f),
+            floatArrayOf(0.32f, 0.212f, 0.124f, -0.008f),
+            floatArrayOf(0.43f, 0.242f, 0.126f, -0.010f),
+            floatArrayOf(0.51f, 0.208f, 0.106f, -0.010f),
+            floatArrayOf(0.56f, 0.122f, 0.078f, -0.012f),
         )
-        val ringSides = 12
-        val rings = Array(torsoLevels.size) { lvl ->
-            val y = torsoLevels[lvl][0]
-            val rx = torsoLevels[lvl][1]
-            val rz = torsoLevels[lvl][2]
-            val cz = torsoLevels[lvl][3]
+        val ringSides = 16
+        val rings = Array(levels.size) { lvl ->
+            val y = levels[lvl][0]
+            val rx = levels[lvl][1]
+            val rz = levels[lvl][2]
+            val cz = levels[lvl][3]
             Array(ringSides) { k ->
                 val a = (2.0 * PI * k / ringSides).toFloat()
-                val backFlatten = if (sin(a) > 0.3f) 0.90f else 1.0f
-                floatArrayOf(cos(a) * rx, y, cz + sin(a) * rz * backFlatten)
+                // Subtle spine dip along center back (+Z) for authentic athletic musculature
+                val backSpine = if (sin(a) > 0.75f && lvl in 2..4) 0.92f else 1.0f
+                floatArrayOf(cos(a) * rx, y, cz + sin(a) * rz * backSpine)
             }
         }
+        val levelColors = arrayOf(darkTrou, jerseyNavy, jerseyNavy, jerseyMid, jerseyCyan, jerseyMid, skinWarm)
         for (lvl in 0 until rings.lastIndex) {
-            val col = when (lvl) {
-                0 -> darkTrou
-                1 -> jerseyDark
-                2 -> jerseyColor
-                else -> jerseyBright
-            }
-            b.addLoftRings(rings[lvl + 1], rings[lvl], col)
-        }
-        // Trapezius / shoulder collar taper
-        val topRing = rings.last()
-        for (k in 0 until ringSides) {
-            val j = (k + 1) % ringSides
-            b.addTriangle(
-                topRing[j][0], topRing[j][1], topRing[j][2],
-                topRing[k][0], topRing[k][1], topRing[k][2],
-                0f, 0.58f, -0.01f,
-                jerseyDark,
+            b.addSmoothLoftRings(
+                ring0 = rings[lvl + 1], c0x = 0f, c0y = levels[lvl + 1][0], c0z = levels[lvl + 1][3],
+                ring1 = rings[lvl],     c1x = 0f, c1y = levels[lvl][0],     c1z = levels[lvl][3],
+                color0 = levelColors[lvl + 1],
+                color1 = levelColors[lvl],
             )
         }
 
-        // Stylized geometric back singlet panels + crisp white emblem band (matches Regatta Cockpit)
-        b.addQuad(
-            -0.145f, 0.375f, 0.127f,
-             0.145f, 0.375f, 0.127f,
-             0.178f, 0.445f, 0.130f,
-            -0.178f, 0.445f, 0.130f,
-            stripe,
-        )
-        b.addQuad(
-            -0.105f, 0.235f, 0.124f,
-             0.105f, 0.235f, 0.124f,
-             0.138f, 0.350f, 0.127f,
-            -0.138f, 0.350f, 0.127f,
-            jerseyBright,
-        )
-        // Racing singlet straps + broad athletic deltoid caps
+        // Smooth muscular trapezius bridges sloping naturally from neck out to broad deltoids (eliminates peg neck!)
         for (side in listOf(-1f, 1f)) {
-            b.addTaperedTube(0.115f * side, 0.47f, 0.092f, 0.135f * side, 0.55f, -0.04f, 0.038f, 0.034f, 6, jerseyDark)
-            b.addFacetedEllipsoid(0.255f * side, 0.47f, -0.01f, 0.082f, 0.076f, 0.080f, 4, 8, skin, skinShade)
+            b.addSmoothTaperedTube(
+                0.045f * side, 0.565f, -0.010f,
+                0.225f * side, 0.485f, -0.008f,
+                0.056f, 0.068f, 10, skinWarm, skin,
+            )
+            // Racerback singlet straps hugging upper traps
+            b.addSmoothTaperedTube(
+                0.105f * side, 0.465f, 0.092f,
+                0.125f * side, 0.545f, -0.035f,
+                0.032f, 0.028f, 8, jerseyNavy, jerseyMid,
+            )
+            // Broad smooth athletic deltoid caps blending cleanly into torso & upper arms
+            b.addSmoothEllipsoid(0.242f * side, 0.462f, -0.010f, 0.088f, 0.078f, 0.082f, 6, 12, skin, skinWarm)
         }
 
-        // Smooth athletic neck & 10-sided rounded head
-        b.addTaperedTube(0f, 0.53f, -0.01f, 0f, 0.645f, -0.018f, 0.070f, 0.056f, 8, skinShade)
-        b.addFacetedEllipsoid(0f, 0.73f, -0.018f, 0.098f, 0.118f, 0.106f, 5, 10, skin, skinShade)
-        b.addFacetedEllipsoid(0f, 0.718f, 0.022f, 0.095f, 0.074f, 0.085f, 4, 10, hair, shade(hair, 0.8f))
-
-        // Sleek sport cap dome + curved forward visor + cyan back strap
-        val capHighlight = ColorRgb(
-            (capColor.r * 1.35f + 0.08f).coerceAtMost(0.95f),
-            (capColor.g * 1.35f + 0.12f).coerceAtMost(0.98f),
-            (capColor.b * 1.35f + 0.16f).coerceAtMost(1.0f),
-        )
-        b.addFacetedEllipsoid(0f, 0.79f, -0.015f, 0.106f, 0.078f, 0.114f, 4, 10, capHighlight, capColor)
+        // Geometric athletic V-panel accent + crisp stylized "CREW" back lettering!
         b.addQuad(
-            -0.090f, 0.755f, -0.105f,
-             0.090f, 0.755f, -0.105f,
-             0.066f, 0.742f, -0.205f,
-            -0.066f, 0.742f, -0.205f,
+            -0.085f, 0.220f, 0.121f,
+             0.085f, 0.220f, 0.121f,
+             0.145f, 0.350f, 0.125f,
+            -0.145f, 0.350f, 0.125f,
+            jerseyCyan,
+        )
+        addCrewBackWordmark(b, z = 0.126f, yCenter = 0.415f, color = white)
+
+        // Short proportionate muscular neck (seamless from trapezius into jaw/occiput)
+        b.addSmoothTaperedTube(0f, 0.535f, -0.012f, 0f, 0.625f, -0.016f, 0.072f, 0.058f, 10, skinWarm, skin)
+
+        // Smooth rounded athletic head + subtle ears + natural short hair nape
+        b.addSmoothEllipsoid(0f, 0.700f, -0.016f, 0.096f, 0.114f, 0.104f, 7, 14, skin, skinWarm)
+        b.addSmoothEllipsoid(-0.094f, 0.692f, -0.010f, 0.016f, 0.028f, 0.020f, 4, 8, skinWarm, skinWarm)
+        b.addSmoothEllipsoid( 0.094f, 0.692f, -0.010f, 0.016f, 0.028f, 0.020f, 4, 8, skinWarm, skinWarm)
+        // Clean hair fade wrapping lower back of skull under cap
+        b.addSmoothEllipsoid(0f, 0.688f, 0.020f, 0.093f, 0.072f, 0.084f, 5, 12, hair, shade(hair, 0.75f))
+
+        // Snug sleek athletic baseball cap dome + curved visor + clean curved back strap
+        val capTop = ColorRgb(
+            (capColor.r * 1.40f + 0.08f).coerceAtMost(0.95f),
+            (capColor.g * 1.40f + 0.12f).coerceAtMost(0.98f),
+            (capColor.b * 1.40f + 0.16f).coerceAtMost(1.0f),
+        )
+        b.addSmoothEllipsoid(0f, 0.755f, -0.014f, 0.103f, 0.074f, 0.110f, 6, 14, capTop, capColor)
+        b.addQuad(
+            -0.088f, 0.728f, -0.102f,
+             0.088f, 0.728f, -0.102f,
+             0.064f, 0.715f, -0.198f,
+            -0.064f, 0.715f, -0.198f,
             capColor,
         )
         b.addQuad(
-            -0.066f, 0.742f, -0.205f,
-             0.066f, 0.742f, -0.205f,
-             0.090f, 0.755f, -0.105f,
-            -0.090f, 0.755f, -0.105f,
+            -0.064f, 0.715f, -0.198f,
+             0.064f, 0.715f, -0.198f,
+             0.088f, 0.728f, -0.102f,
+            -0.088f, 0.728f, -0.102f,
             shade(capColor, 0.7f),
         )
-        b.addBox(0f, 0.745f, 0.093f, 0.045f, 0.014f, 0.012f, jerseyBright)
+        b.addSmoothTaperedTube(-0.042f, 0.716f, 0.092f, 0.042f, 0.716f, 0.092f, 0.010f, 0.010f, 6, jerseyCyan)
         return b.build()
     }
 
-    /** Unit-length (+Z from 0..1) sculpted muscular arm/forearm segment for live 2-bone IK arms. */
+    /** Crisp clean vector block lettering "CREW" flush on the rower's upper back singlet (+Z outward). */
+    private fun addCrewBackWordmark(b: MeshBuilder, z: Float, yCenter: Float, color: ColorRgb) {
+        val h = 0.044f
+        val y0 = yCenter - h * 0.5f
+        val y1 = yCenter + h * 0.5f
+        val ym = yCenter
+        val t = 0.0085f
+        fun bar(x0: Float, ya: Float, x1: Float, yb: Float) {
+            b.addQuad(x0, ya, z, x1, ya, z, x1, yb, z, x0, yb, z, color)
+        }
+        /** Diagonal stroke with bottom edge (xb0..xb1, yb) and top edge (xt0..xt1, yt), yb < yt -> +Z normal. */
+        fun diag(xb0: Float, xb1: Float, yb: Float, xt0: Float, xt1: Float, yt: Float) {
+            b.addQuad(xb0, yb, z, xb1, yb, z, xt1, yt, z, xt0, yt, z, color)
+        }
+        // C (-0.118..-0.072)
+        bar(-0.118f, y0, -0.118f + t, y1)
+        bar(-0.118f, y1 - t, -0.074f, y1)
+        bar(-0.118f, y0, -0.074f, y0 + t)
+        // R (-0.056..-0.012)
+        bar(-0.056f, y0, -0.056f + t, y1)
+        bar(-0.056f, y1 - t, -0.016f, y1)
+        bar(-0.056f, ym - t * 0.4f, -0.016f, ym + t * 0.5f)
+        bar(-0.024f, ym, -0.015f, y1)
+        diag(-0.022f, -0.012f, y0, -0.036f, -0.026f, ym)
+        // E (0.006..0.048)
+        bar(0.006f, y0, 0.006f + t, y1)
+        bar(0.006f, y1 - t, 0.048f, y1)
+        bar(0.006f, ym - t * 0.45f, 0.042f, ym + t * 0.45f)
+        bar(0.006f, y0, 0.048f, y0 + t)
+        // W (0.064..0.118)
+        diag(0.073f, 0.082f, y0, 0.064f, 0.073f, y1)
+        diag(0.074f, 0.083f, y0, 0.087f, 0.095f, ym + 0.006f)
+        diag(0.099f, 0.108f, y0, 0.088f, 0.096f, ym + 0.006f)
+        diag(0.100f, 0.109f, y0, 0.109f, 0.118f, y1)
+    }
+
+    /** Unit-length (+Z from 0..1) smooth-shaded muscular arm/forearm segment for live 2-bone IK arms. */
     fun buildArmSegment(rStart: Float = 0.056f, rEnd: Float = 0.044f, withHandCap: Boolean = false): MeshData {
-        val b = MeshBuilder(256)
-        val skin = ColorRgb(0.85f, 0.65f, 0.50f)
-        val skinShade = ColorRgb(0.75f, 0.55f, 0.42f)
-        b.addTaperedTube(0f, 0f, 0f, 0f, 0f, 1f, rStart, rEnd, 6, skin)
+        val b = MeshBuilder(384)
+        val skin = ColorRgb(0.86f, 0.64f, 0.48f)
+        val skinWarm = ColorRgb(0.79f, 0.56f, 0.41f)
+        b.addSmoothTaperedTube(0f, 0f, 0f, 0f, 0f, 1f, rStart, rEnd, 10, skin, skinWarm)
         if (withHandCap) {
-            b.addFacetedEllipsoid(0f, 0f, 1.0f, rEnd * 1.2f, rEnd * 1.1f, rEnd * 2.4f, 3, 5, skin, skinShade)
+            b.addSmoothEllipsoid(0f, 0f, 1.0f, rEnd * 1.18f, rEnd * 1.08f, rEnd * 2.2f, 4, 8, skin, skinWarm)
         } else {
-            b.addFacetedEllipsoid(0f, 0f, 1.0f, rEnd * 1.05f, rEnd * 1.05f, rEnd * 2.0f, 3, 5, skin, skinShade)
+            b.addSmoothEllipsoid(0f, 0f, 1.0f, rEnd * 1.05f, rEnd * 1.05f, rEnd * 1.8f, 4, 8, skin, skinWarm)
         }
         return b.build()
     }

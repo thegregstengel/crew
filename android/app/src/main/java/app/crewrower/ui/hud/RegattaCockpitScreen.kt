@@ -597,41 +597,64 @@ private fun RaceMapRail(
     ghosts: List<GhostRenderState>,
     modifier: Modifier = Modifier,
 ) {
-    val poly = remember(pack.id) { spline.normalizedPolyline(56) }
+    val poly = remember(pack.id) { spline.normalizedPolyline(64) }
+    // Compress lateral swing into a graceful centered S-curve [0.34..0.60] leaving clean label lanes
+    fun mapX(nx: Float): Float = 0.47f + (nx - 0.5f) * 0.36f
+
     Column(
         modifier = modifier
-            .width(142.dp)
-            .height(290.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(CrewGlassBg)
-            .border(1.dp, CrewGlassBorder, RoundedCornerShape(16.dp))
-            .padding(10.dp),
+            .width(168.dp)
+            .height(374.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xCC0D1E2E))
+            .border(1.1.dp, Color(0x5576D8EE), RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("RACE MAP", color = CrewTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "RACE MAP",
+            color = Color(0xFFD5E6F0),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            modifier = Modifier.align(Alignment.Start),
+        )
         Spacer(Modifier.height(6.dp))
         Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val padY = 16f
+                val padY = 18f
                 val usableH = size.height - padY * 2f
 
                 fun toPx(nx: Float, ny: Float): Offset =
-                    Offset(nx * size.width, size.height - padY - ny * usableH)
+                    Offset(mapX(nx) * size.width, size.height - padY - ny * usableH)
 
-                // Base river path
+                // Subtle canyon bank topographic contours flanking the river (concept-art backdrop)
+                for (offset in listOf(-28f, -16f, 16f, 28f)) {
+                    val contour = Path()
+                    poly.forEachIndexed { idx, (nx, ny) ->
+                        val pt = toPx(nx, ny)
+                        val cx = (pt.x + offset).coerceIn(2f, size.width - 2f)
+                        if (idx == 0) contour.moveTo(cx, pt.y) else contour.lineTo(cx, pt.y)
+                    }
+                    drawPath(contour, color = Color(0x149CCCE4), style = Stroke(width = 1.5f))
+                }
+
+                // Base river channel with soft translucent outer glow
                 val path = Path()
                 poly.forEachIndexed { idx, (nx, ny) ->
                     val pt = toPx(nx, ny)
                     if (idx == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
                 }
-                drawPath(path, color = Color(0xFF38BDF8), style = Stroke(width = 7f, cap = StrokeCap.Round))
+                drawPath(path, color = Color(0x2838BDF8), style = Stroke(width = 18f, cap = StrokeCap.Round))
+                drawPath(path, color = Color(0xFF477D9E), style = Stroke(width = 8.5f, cap = StrokeCap.Round))
+                drawPath(path, color = Color(0xFF7FD9F5), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
 
-                // Highlight rapids zones in orange
+                // Glowing orange rapids bend
                 for (zone in pack.zones.filter { it.type == ZoneType.Rapids }) {
                     val zPath = Path()
                     var started = false
-                    for (s in 0..16) {
-                        val d = zone.startM + (zone.endM - zone.startM) * (s / 16f)
+                    for (s in 0..18) {
+                        val d = zone.startM + (zone.endM - zone.startM) * (s / 18f)
                         val (nx, ny) = spline.normalizedPointAt(d)
                         val pt = toPx(nx, ny)
                         if (!started) {
@@ -641,46 +664,72 @@ private fun RaceMapRail(
                             zPath.lineTo(pt.x, pt.y)
                         }
                     }
-                    drawPath(zPath, color = CrewOrange, style = Stroke(width = 9f, cap = StrokeCap.Round))
+                    drawPath(zPath, color = Color(0x44FF8A2B), style = Stroke(width = 18f, cap = StrokeCap.Round))
+                    drawPath(zPath, color = CrewOrange, style = Stroke(width = 7.5f, cap = StrokeCap.Round))
                 }
 
-                // Family ghost markers
+                // Glowing cyan progress trail up to the player
+                val progPath = Path()
+                var startedProg = false
+                val steps = 20
+                for (s in 0..steps) {
+                    val d = playerMeters * (s / steps.toFloat())
+                    val (nx, ny) = spline.normalizedPointAt(d)
+                    val pt = toPx(nx, ny)
+                    if (!startedProg) {
+                        progPath.moveTo(pt.x, pt.y)
+                        startedProg = true
+                    } else {
+                        progPath.lineTo(pt.x, pt.y)
+                    }
+                }
+                if (playerMeters > 1f) {
+                    drawPath(progPath, color = Color(0x4422D3EE), style = Stroke(width = 14f, cap = StrokeCap.Round))
+                    drawPath(progPath, color = CrewCyan, style = Stroke(width = 5f, cap = StrokeCap.Round))
+                }
+
+                // Family ghost markers (glowing halo + crisp dot)
                 for (g in ghosts) {
                     val (gx, gy) = spline.normalizedPointAt(g.distanceMeters)
                     val pt = toPx(gx, gy)
-                    drawCircle(color = parseComposeColor(g.colorHex), radius = 7f, center = pt)
+                    val gCol = parseComposeColor(g.colorHex)
+                    drawCircle(color = gCol.copy(alpha = 0.28f), radius = 11f, center = pt)
+                    drawCircle(color = gCol, radius = 6f, center = pt)
+                    drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 2.5f, center = pt)
                 }
 
-                // Player cyan chevron marker
+                // Glowing cyan player navigation arrow
                 val (px, py) = spline.normalizedPointAt(playerMeters)
                 val p = toPx(px, py)
+                drawCircle(color = Color(0x4422D3EE), radius = 15f, center = p)
                 val chevron = Path().apply {
-                    moveTo(p.x, p.y - 11f)
-                    lineTo(p.x + 8f, p.y + 8f)
-                    lineTo(p.x, p.y + 3f)
-                    lineTo(p.x - 8f, p.y + 8f)
+                    moveTo(p.x, p.y - 13f)
+                    lineTo(p.x + 9.5f, p.y + 9.5f)
+                    lineTo(p.x, p.y + 3.5f)
+                    lineTo(p.x - 9.5f, p.y + 9.5f)
                     close()
                 }
                 drawPath(chevron, color = CrewCyan)
+                drawPath(chevron, color = Color(0xCCFFFFFF), style = Stroke(width = 1.6f))
             }
 
-            // Inline labels alongside spline markers (You, Rapids, and Family Ghosts)
+            // Crisp non-overlapping inline labels (RAPIDS on left, You & Ghosts cleanly on right!)
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val wPx = constraints.maxWidth.toFloat()
                 val hPx = constraints.maxHeight.toFloat()
-                val padY = 16f
+                val padY = 18f
                 val usableH = (hPx - padY * 2f).coerceAtLeast(1f)
 
                 val (px, py) = spline.normalizedPointAt(playerMeters)
                 Text(
                     text = "You",
-                    color = CrewCyan,
-                    fontSize = 10.sp,
+                    color = Color(0xFF4BF0FF),
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.offset {
                         IntOffset(
-                            x = (px * wPx + 12f).coerceIn(4f, (wPx - 36f).coerceAtLeast(4f)).roundToInt(),
-                            y = (hPx - padY - py * usableH - 8f).coerceIn(0f, (hPx - 16f).coerceAtLeast(0f)).roundToInt(),
+                            x = (mapX(px) * wPx + 15f).coerceIn(8f, (wPx - 40f).coerceAtLeast(8f)).roundToInt(),
+                            y = (hPx - padY - py * usableH - 10f).coerceIn(0f, (hPx - 18f).coerceAtLeast(0f)).roundToInt(),
                         )
                     },
                 )
@@ -689,13 +738,14 @@ private fun RaceMapRail(
                     val (rx, ry) = spline.normalizedPointAt((rz.startM + rz.endM) * 0.5f)
                     Text(
                         text = "RAPIDS",
-                        color = CrewOrange,
-                        fontSize = 9.sp,
+                        color = Color(0xFFFFA54C),
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp,
                         modifier = Modifier.offset {
                             IntOffset(
-                                x = (rx * wPx - 58f).coerceIn(2f, (wPx - 48f).coerceAtLeast(2f)).roundToInt(),
-                                y = (hPx - padY - ry * usableH - 7f).coerceIn(0f, (hPx - 14f).coerceAtLeast(0f)).roundToInt(),
+                                x = 2,
+                                y = (hPx - padY - ry * usableH - 8f).coerceIn(0f, (hPx - 16f).coerceAtLeast(0f)).roundToInt(),
                             )
                         },
                     )
@@ -705,14 +755,14 @@ private fun RaceMapRail(
                     val (gx, gy) = spline.normalizedPointAt(g.distanceMeters)
                     Text(
                         text = g.name,
-                        color = CrewTextPrimary,
-                        fontSize = 9.sp,
+                        color = Color(0xFFEAF6FC),
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         modifier = Modifier.offset {
                             IntOffset(
-                                x = (gx * wPx + 10f).coerceIn(4f, (wPx - 48f).coerceAtLeast(4f)).roundToInt(),
-                                y = (hPx - padY - gy * usableH - 7f).coerceIn(0f, (hPx - 14f).coerceAtLeast(0f)).roundToInt(),
+                                x = (mapX(gx) * wPx + 13f).coerceIn(8f, (wPx - 54f).coerceAtLeast(8f)).roundToInt(),
+                                y = (hPx - padY - gy * usableH - 9f).coerceIn(0f, (hPx - 16f).coerceAtLeast(0f)).roundToInt(),
                             )
                         },
                     )
