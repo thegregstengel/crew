@@ -53,10 +53,11 @@ class SerialRowerHal private constructor(
                 Transport.Direct -> openDirect()
                 Transport.Root -> openRoot()
             }
-            writeRaw(BrakeProtocol.continuousModeOn())
-            writeRaw(BrakeProtocol.queryResistance())
+            writeRaw(BrakeProtocol.continuousModeOn() + BrakeProtocol.queryResistance())
         }
-        acc.reset()
+        if (acc.currentPhase == SessionPhase.Idle) {
+            acc.reset()
+        }
         acc.protocol = BrakeProtocolVersion.Unknown
         _telemetry.value = acc.snapshot(connected = true)
 

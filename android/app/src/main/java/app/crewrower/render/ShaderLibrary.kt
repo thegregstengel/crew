@@ -4,14 +4,19 @@ import android.opengl.GLES30
 import android.util.Log
 
 /**
- * Clean GLSL ES 3.0 shaders for the low-poly sky dome, sunlit flat-shaded terrain &
- * boats, flowing faceted river water with wake foam, and holographic family ghost boats.
+ * GLSL ES 3.0 shaders for the alpine sky dome, crisp sunlit flat-shaded low-poly terrain
+ * & hero boat/rower, reflective Fresnel fjord water with shoreline foam & V-wake,
+ * animated cascading waterfalls, and luminous holographic family ghost shells.
+ *
+ * Uses matching `highp float` precision across vertex and fragment stages so strict
+ * mobile GLSL ES 3.00 linkers (including PowerVR) link every uniform cleanly.
  */
 object ShaderLibrary {
     private const val TAG = "ShaderLibrary"
 
     val SKY_VERTEX = """
         #version 300 es
+        precision highp float;
         layout(location = 0) in vec2 aPos;
         out vec2 vUv;
         void main() {
@@ -22,25 +27,31 @@ object ShaderLibrary {
 
     val SKY_FRAGMENT = """
         #version 300 es
-        precision mediump float;
+        precision highp float;
         in vec2 vUv;
         uniform vec3 uZenith;
         uniform vec3 uHorizon;
         uniform vec3 uSunColor;
         out vec4 fragColor;
         void main() {
-            float t = smoothstep(0.28, 0.98, vUv.y);
-            vec3 sky = mix(uHorizon, uZenith, t);
-            vec2 sunPos = vec2(0.54, 0.64);
+            float t = smoothstep(0.32, 0.98, vUv.y);
+            vec3 sky = mix(uHorizon, uZenith, pow(t, 0.82));
+            // Soft misty alpine horizon band
+            float horizonBand = exp(-abs(vUv.y - 0.44) * 9.0) * 0.32;
+            sky = mix(sky, mix(uHorizon, vec3(0.95, 0.98, 1.0), 0.55), horizonBand);
+            // Soft sunlit atmospheric scatter (gentle, never a harsh sticker disc)
+            vec2 sunPos = vec2(0.54, 0.68);
             float d = length((vUv - sunPos) * vec2(1.77, 1.0));
-            float glow = exp(-d * 5.5) * 0.42 + smoothstep(0.08, 0.04, d) * 0.65;
-            sky = mix(sky, uSunColor, clamp(glow, 0.0, 0.95));
+            float halo = exp(-d * 3.8) * 0.45;
+            float core = exp(-d * 18.0) * 0.45;
+            sky = mix(sky, uSunColor, clamp(halo + core, 0.0, 0.85));
             fragColor = vec4(sky, 1.0);
         }
     """.trimIndent()
 
     val LOWPOLY_VERTEX = """
         #version 300 es
+        precision highp float;
         layout(location = 0) in vec3 aPos;
         layout(location = 1) in vec3 aNormal;
         layout(location = 2) in vec3 aColor;
@@ -60,7 +71,7 @@ object ShaderLibrary {
 
     val LOWPOLY_FRAGMENT = """
         #version 300 es
-        precision mediump float;
+        precision highp float;
         in vec3 vNormal;
         in vec3 vColor;
         in vec3 vWorldPos;
@@ -72,19 +83,36 @@ object ShaderLibrary {
         out vec4 fragColor;
         void main() {
             vec3 n = normalize(vNormal);
-            float ndl = max(dot(n, normalize(uLightDir)), 0.0);
+            vec3 l = normalize(uLightDir);
+            vec3 viewDir = normalize(uCamPos - vWorldPos);
+
+            // Crisp sunlit low-poly key light + cool alpine shadow fill
+            float ndl = max(dot(n, l), 0.0);
+            float backBounce = max(dot(n, normalize(vec3(-l.x, 0.25, -l.z))), 0.0) * 0.16;
             float hemi = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-            vec3 ambient = mix(vec3(0.24, 0.30, 0.38), vec3(0.54, 0.60, 0.66), hemi);
-            vec3 lit = vColor * (ambient + uSunColor * ndl * 0.85);
+            vec3 skyAmb = mix(vec3(0.26, 0.34, 0.44), vec3(0.56, 0.65, 0.74), hemi);
+            vec3 lit = vColor * (skyAmb + uSunColor * (ndl * 0.88 + backBounce));
+
+            // Subtle grazing rim lift so faceted peaks & rower silhouette pop
+            float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.2) * 0.12;
+            lit += uSunColor * rim * hemi;
+
+            // Smooth atmospheric perspective haze into the fjord valley
             float dist = length(vWorldPos - uCamPos);
-            float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.65));
-            vec3 finalColor = mix(lit, uFogColor, clamp(fog, 0.0, 0.96));
+            float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.55));
+            vec3 finalColor = mix(lit, uFogColor, clamp(fog, 0.0, 0.94));
             fragColor = vec4(finalColor, 1.0);
         }
     """.trimIndent()
 
+    /**
+     * Reflective low-poly fjord water.
+     * Uses `aNormal.x` as normalized shoreline proximity [0=center..1=bank] and
+     * `aNormal.y` as rapids intensity [0..1], preserving the standard 9-float VBO stride.
+     */
     val WATER_VERTEX = """
         #version 300 es
+        precision highp float;
         layout(location = 0) in vec3 aPos;
         layout(location = 1) in vec3 aNormal;
         layout(location = 2) in vec3 aColor;
@@ -95,23 +123,30 @@ object ShaderLibrary {
         out vec3 vColor;
         out vec3 vWorldPos;
         out float vWave;
+        out float vShore;
+        out float vRapids;
         void main() {
-            float w = sin(aPos.z * 0.24 + uTime * uFlowSpeed * 2.4 + aPos.x * 0.35) * uWaveHeight
-                    + cos(aPos.x * 0.55 - uTime * uFlowSpeed * 1.7) * (uWaveHeight * 0.5);
+            float shoreDamp = 1.0 - clamp(aNormal.x * 0.55, 0.0, 0.55);
+            float w = (sin(aPos.z * 0.28 + uTime * uFlowSpeed * 2.2 + aPos.x * 0.34) * uWaveHeight
+                    + cos(aPos.x * 0.58 - aPos.z * 0.19 - uTime * uFlowSpeed * 1.6) * (uWaveHeight * 0.52)) * shoreDamp;
             vec3 p = vec3(aPos.x, aPos.y + w, aPos.z);
             vWorldPos = p;
             vColor = aColor;
             vWave = w;
+            vShore = clamp(aNormal.x, 0.0, 1.0);
+            vRapids = clamp(aNormal.y, 0.0, 1.0);
             gl_Position = uMvp * vec4(p, 1.0);
         }
     """.trimIndent()
 
     val WATER_FRAGMENT = """
         #version 300 es
-        precision mediump float;
+        precision highp float;
         in vec3 vColor;
         in vec3 vWorldPos;
         in float vWave;
+        in float vShore;
+        in float vRapids;
         uniform vec3 uFoamColor;
         uniform vec3 uSunColor;
         uniform vec3 uFogColor;
@@ -122,35 +157,58 @@ object ShaderLibrary {
         uniform float uTime;
         out vec4 fragColor;
         void main() {
+            // Faceted wave normal + subtle procedural cross-chop ripples
             vec3 dx = dFdx(vWorldPos);
             vec3 dy = dFdy(vWorldPos);
             vec3 n = normalize(cross(dx, dy));
-            vec3 lightDir = normalize(vec3(0.35, 0.78, -0.52));
-            vec3 viewDir = normalize(uCamPos - vWorldPos);
-            float diff = max(dot(n, lightDir), 0.0) * 0.55 + 0.55;
-            vec3 halfVec = normalize(lightDir + viewDir);
-            float spec = pow(max(dot(n, halfVec), 0.0), 36.0) * 0.55;
+            if (n.y < 0.0) n = -n;
 
-            // V-shaped boat wake & oar splash ripples behind the bow
+            float r1 = sin(vWorldPos.z * 1.35 + vWorldPos.x * 0.75 + uTime * 2.6);
+            float r2 = cos(vWorldPos.z * 2.15 - vWorldPos.x * 1.45 - uTime * 2.1);
+            vec3 rippleN = normalize(vec3(n.x + r1 * 0.08, max(n.y, 0.72), n.z + r2 * 0.08));
+
+            vec3 lightDir = normalize(vec3(0.32, 0.74, -0.58));
+            vec3 viewDir = normalize(uCamPos - vWorldPos);
+
+            // Fresnel sky reflection: vivid turquoise down close, sky-glaze toward horizon
+            float ndv = clamp(dot(rippleN, viewDir), 0.0, 1.0);
+            float fresnel = pow(1.0 - ndv, 3.0);
+            float diff = max(dot(rippleN, lightDir), 0.0) * 0.42 + 0.62;
+
+            vec3 halfVec = normalize(lightDir + viewDir);
+            float spec = pow(max(dot(rippleN, halfVec), 0.0), 48.0) * 0.62;
+            float glint = pow(max(dot(rippleN, halfVec), 0.0), 120.0) * 0.55;
+
+            // V-shaped boat wake & feathered stern trail
             vec2 rel = vWorldPos.xz - uBoatPos.xz;
             float behind = rel.y; // +Z is behind the boat
-            float vCone = abs(abs(rel.x) - max(0.0, behind + 3.2) * 0.28);
-            float wake = smoothstep(0.65, 0.05, vCone) * smoothstep(-3.8, -1.0, behind) * smoothstep(14.0, 1.5, behind);
-            float ripple = 0.5 + 0.5 * sin(behind * 3.8 - uTime * 9.0);
-            float foamMask = clamp(wake * ripple * uWakeStrength + smoothstep(0.14, 0.30, vWave) * 0.22, 0.0, 0.9);
+            float vCone = abs(abs(rel.x) - max(0.0, behind + 3.6) * 0.26);
+            float wake = smoothstep(0.62, 0.06, vCone) * smoothstep(-4.4, -1.2, behind) * smoothstep(18.0, 1.0, behind);
+            float sternWash = smoothstep(0.75, 0.0, abs(rel.x)) * smoothstep(0.5, 2.4, behind) * smoothstep(11.0, 2.4, behind) * 0.45;
+            float wakeRipple = 0.55 + 0.45 * sin(behind * 3.6 - uTime * 8.0 + abs(rel.x) * 2.2);
 
-            vec3 waterCol = vColor * diff + uSunColor * spec;
+            // Animated shoreline lapping foam & whitewater rapids crests
+            float shoreWave = 0.5 + 0.5 * sin(vWorldPos.z * 0.9 - uTime * 3.2);
+            float shoreFoam = smoothstep(0.84, 0.98, vShore + shoreWave * 0.04) * 0.52;
+            float rapidsFoam = vRapids * smoothstep(0.06, 0.22, vWave + r1 * 0.08) * 0.58;
+            float crestFoam = smoothstep(0.16, 0.30, vWave) * 0.14;
+
+            float foamMask = clamp((wake * wakeRipple + sternWash) * uWakeStrength + shoreFoam + rapidsFoam + crestFoam, 0.0, 0.88);
+
+            vec3 deepCol = vColor * diff;
+            vec3 skyReflect = mix(uFogColor, vec3(0.76, 0.92, 0.98), 0.42);
+            vec3 waterCol = mix(deepCol, skyReflect, fresnel * 0.52) + uSunColor * (spec + glint);
             waterCol = mix(waterCol, uFoamColor, foamMask);
 
             float dist = length(vWorldPos - uCamPos);
-            float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.65));
-            fragColor = vec4(mix(waterCol, uFogColor, clamp(fog, 0.0, 0.96)), 1.0);
+            float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.55));
+            fragColor = vec4(mix(waterCol, uFogColor, clamp(fog, 0.0, 0.94)), 1.0);
         }
     """.trimIndent()
 
     val WATERFALL_FRAGMENT = """
         #version 300 es
-        precision mediump float;
+        precision highp float;
         in vec3 vNormal;
         in vec3 vColor;
         in vec3 vWorldPos;
@@ -161,22 +219,23 @@ object ShaderLibrary {
         uniform vec3 uCamPos;
         out vec4 fragColor;
         void main() {
-            // Scroll bright foam streaks rapidly downward along world Y
-            float streak1 = 0.5 + 0.5 * sin(vWorldPos.y * 1.45 + uTime * 9.5 + vWorldPos.x * 0.8);
-            float streak2 = 0.5 + 0.5 * sin(vWorldPos.y * 2.6 + uTime * 14.0 - vWorldPos.z * 0.9);
-            float cascadeFoam = smoothstep(0.42, 0.88, streak1 * 0.65 + streak2 * 0.35);
-            // Extra churning mist at splash pool base
-            float poolPulse = (0.7 + 0.3 * sin(uTime * 7.0 + vWorldPos.x)) * smoothstep(3.2, 0.2, vWorldPos.y);
-            vec3 col = mix(vColor * 0.92, uFoamColor, clamp(cascadeFoam * 0.72 + poolPulse * 0.85, 0.0, 0.95));
+            // Fast downward-streaming aerated whitewater ribbons
+            float s1 = 0.5 + 0.5 * sin(vWorldPos.y * 1.35 + uTime * 10.0 + vWorldPos.x * 0.85);
+            float s2 = 0.5 + 0.5 * sin(vWorldPos.y * 2.75 + uTime * 15.5 - vWorldPos.z * 0.95);
+            float s3 = 0.5 + 0.5 * cos(vWorldPos.x * 1.8 + vWorldPos.z * 1.8 + uTime * 6.0);
+            float cascadeFoam = smoothstep(0.36, 0.86, s1 * 0.55 + s2 * 0.30 + s3 * 0.15);
+            // Churning mist plume at splash base
+            float poolPulse = (0.72 + 0.28 * sin(uTime * 6.8 + vWorldPos.x * 0.7)) * smoothstep(3.8, 0.2, vWorldPos.y);
+            vec3 col = mix(vColor * 0.92, uFoamColor, clamp(cascadeFoam * 0.76 + poolPulse * 0.88, 0.0, 0.96));
             float dist = length(vWorldPos - uCamPos);
-            float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.65));
-            fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 0.95)), 1.0);
+            float fog = 1.0 - exp(-pow(dist * uFogDensity, 1.55));
+            fragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 0.94)), 1.0);
         }
     """.trimIndent()
 
     val GHOST_FRAGMENT = """
         #version 300 es
-        precision mediump float;
+        precision highp float;
         in vec3 vNormal;
         in vec3 vColor;
         in vec3 vWorldPos;
@@ -185,10 +244,10 @@ object ShaderLibrary {
         out vec4 fragColor;
         void main() {
             vec3 viewDir = normalize(uCamPos - vWorldPos);
-            float fresnel = pow(1.0 - abs(dot(normalize(vNormal), viewDir)), 2.2);
-            float pulse = 0.78 + 0.22 * sin(uTime * 3.5);
-            vec3 col = mix(vColor * 0.85, vec3(0.88, 0.99, 1.0), fresnel * 0.75) * pulse;
-            float alpha = clamp(0.38 + fresnel * 0.48, 0.32, 0.85);
+            float fresnel = pow(1.0 - abs(dot(normalize(vNormal), viewDir)), 2.0);
+            float shimmer = 0.84 + 0.16 * sin(uTime * 3.8 + vWorldPos.y * 4.5);
+            vec3 col = mix(vColor * 0.92, vec3(0.86, 0.99, 1.0), fresnel * 0.82) * shimmer;
+            float alpha = clamp(0.34 + fresnel * 0.56, 0.30, 0.88);
             fragColor = vec4(col, alpha);
         }
     """.trimIndent()

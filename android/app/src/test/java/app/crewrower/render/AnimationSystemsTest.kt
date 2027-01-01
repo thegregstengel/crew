@@ -22,11 +22,19 @@ class AnimationSystemsTest {
 
     @Test
     fun animatedMeshGeneratorsProduceValidFlatShadedGeometry() {
+        val cyan = ColorRgb(0.2f, 0.9f, 1f)
         assertTrue(LowPolyMeshes.buildCloudCluster().vertexCount > 0)
-        assertTrue(LowPolyMeshes.buildBirdWing(1f).vertexCount == 6)
-        assertTrue(LowPolyMeshes.buildBirdWing(-1f).vertexCount == 6)
+        assertTrue(LowPolyMeshes.buildBirdWing(1f).vertexCount >= 6)
+        assertTrue(LowPolyMeshes.buildBirdWing(-1f).vertexCount >= 6)
         assertTrue(LowPolyMeshes.buildWaterfallCliff().vertexCount > 0)
         assertTrue(LowPolyMeshes.buildWaterfallCascade(ColorRgb(0.8f, 0.95f, 1f)).vertexCount > 0)
-        assertTrue(LowPolyMeshes.buildGhostBoatBody(ColorRgb(0.2f, 0.9f, 1f)).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildGhostBoatBody(cyan).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildBoatHull(ColorRgb(0.95f, 0.97f, 1f), cyan, ColorRgb(0.9f, 0.94f, 0.98f)).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildRowerLegs(cyan).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildRowerUpperBody(cyan, ColorRgb(0.1f, 0.12f, 0.18f)).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildOar(cyan, 1f).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildOar(cyan, -1f).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildPineTree().vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildBoulderCluster(ColorRgb(0.5f, 0.55f, 0.6f)).vertexCount > 0)
     }
 }

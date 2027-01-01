@@ -37,6 +37,7 @@ class SessionAccumulator(
     private var v2PowerCurve: List<Float> = emptyList()
 
     var protocol: BrakeProtocolVersion = BrakeProtocolVersion.Unknown
+    val currentPhase: SessionPhase get() = phase
     private val v1 = V1Model()
 
     fun reset(weightKg: Float? = null) {
@@ -80,7 +81,13 @@ class SessionAccumulator(
 
     fun setBaseResistance(level: Int): Int {
         val range = BrakeProtocol.resistanceRange(protocol)
-        baseResistance = level.coerceIn(range.first, range.last)
+        val normalized = if (protocol == BrakeProtocolVersion.V2 && level > range.last) {
+            // Map default V1-scale drag (50..300) into V2 scale (1..20) instead of slamming to max 20.
+            ((level - 50) / 14 + 4).coerceIn(range.first, range.last)
+        } else {
+            level.coerceIn(range.first, range.last)
+        }
+        baseResistance = normalized
         effectiveResistance = (baseResistance + autoDragDelta).coerceIn(range.first, range.last)
         return effectiveResistance
     }
@@ -151,9 +158,13 @@ class SessionAccumulator(
     fun onInstantV2(watts: Float, handleMeters: Float?) {
         if (phase != SessionPhase.Running) return
         lastInstantWatts = watts.coerceAtLeast(0f)
-        lastWatts = watts
-        wattSum += watts
-        wattSamples += 1
+        if (strokeCount == 0 && lastInstantWatts > 0f) {
+            lastWatts = lastInstantWatts
+        }
+        if (lastInstantWatts > 0f) {
+            wattSum += lastInstantWatts
+            wattSamples += 1
+        }
         if (handleMeters != null) {
             val clamped = ((handleMeters - 0.12f) / 1.25f).coerceIn(0f, 1f)
             val prev = v2LastHandle

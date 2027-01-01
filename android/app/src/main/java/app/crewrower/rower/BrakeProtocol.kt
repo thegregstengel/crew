@@ -87,9 +87,7 @@ object BrakeProtocol {
     )
 
     fun parseLine(raw: String): ParsedPacket? {
-        val line = raw.trim()
-        if (line.isEmpty()) return null
-        val parts = line.split(Regex("\\s+"))
+        val parts = splitWhitespace(raw)
         if (parts.isEmpty()) return null
         return when (parts[0].lowercase()) {
             HDR_DS2 -> parseDs2(parts)
@@ -102,6 +100,21 @@ object BrakeProtocol {
             }
             else -> null
         }
+    }
+
+    /** Zero-regex ASCII whitespace tokenizer to avoid 120 Hz GC churn on serial streams. */
+    private fun splitWhitespace(raw: String): List<String> {
+        val len = raw.length
+        if (len == 0) return emptyList()
+        val out = ArrayList<String>(9)
+        var i = 0
+        while (i < len) {
+            while (i < len && raw[i] <= ' ') i++
+            val start = i
+            while (i < len && raw[i] > ' ') i++
+            if (i > start) out.add(raw.substring(start, i))
+        }
+        return out
     }
 
     fun versionOf(packet: ParsedPacket): BrakeProtocolVersion? = when (packet) {

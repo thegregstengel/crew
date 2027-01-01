@@ -85,6 +85,7 @@ class RiverGLRenderer(
 
     private var chunks: List<ChunkGpu> = emptyList()
     private var boatHullMesh: GpuMesh? = null
+    private var rowerLegsMesh: GpuMesh? = null
     private var rowerBodyMesh: GpuMesh? = null
     private var leftOarMesh: GpuMesh? = null
     private var rightOarMesh: GpuMesh? = null
@@ -112,6 +113,7 @@ class RiverGLRenderer(
     private var splashEmitAccumSec = 0f
     private var bowSprayAccumSec = 0f
     private var lastProjectionPostMs = 0L
+    private var lastPostedGhostEmpty = true
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
@@ -159,7 +161,7 @@ class RiverGLRenderer(
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
-        Matrix.perspectiveM(projMatrix, 0, 56f, aspect, 0.2f, 540f)
+        Matrix.perspectiveM(projMatrix, 0, 54f, aspect, 0.2f, 560f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -188,14 +190,14 @@ class RiverGLRenderer(
 
         val fwdX = sample.tangentX
         val fwdZ = sample.tangentZ
-        val camDistBack = 1.62f + surgePullback
+        val camDistBack = 2.68f + surgePullback
         val camX = boatX - fwdX * camDistBack
-        val camY = 1.56f + bobY * 0.4f
+        val camY = 1.66f + bobY * 0.35f
         val camZ = boatZ - fwdZ * camDistBack
 
-        val lookX = boatX + fwdX * 22f
-        val lookY = 0.85f
-        val lookZ = boatZ + fwdZ * 22f
+        val lookX = boatX + fwdX * 24f
+        val lookY = 0.72f
+        val lookZ = boatZ + fwdZ * 24f
 
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, lookX, lookY, lookZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
@@ -366,9 +368,15 @@ class RiverGLRenderer(
         Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
         drawWithModel(lowPolyProg, boatHullMesh)
 
-        // Rower torso leans forward at catch (handle=0) and leans back at finish (handle=1)
-        val seatSlideZ = 0.05f + smoothedHandle * 0.28f
-        val torsoPitchDeg = -18f + smoothedHandle * 34f
+        // Rower seated legs + leaning torso (leans forward at catch, back at finish)
+        val seatSlideZ = 0.06f + smoothedHandle * 0.28f
+        val torsoPitchDeg = -18f + smoothedHandle * 32f
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, boatX, bobY, boatZ)
+        Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
+        Matrix.translateM(modelMatrix, 0, 0f, 0.16f, seatSlideZ)
+        drawWithModel(lowPolyProg, rowerLegsMesh)
+
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.translateM(modelMatrix, 0, boatX, bobY, boatZ)
         Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
@@ -376,15 +384,15 @@ class RiverGLRenderer(
         Matrix.rotateM(modelMatrix, 0, torsoPitchDeg, 1f, 0f, 0f)
         drawWithModel(lowPolyProg, rowerBodyMesh)
 
-        // Oars sweep symmetrically with handle position & lift cleanly on recovery
+        // Oars sweep symmetrically from wing rigger oarlocks & lift cleanly on recovery
         val sweepDeg = -28f + smoothedHandle * 56f
-        val dipDeg = if (state.strokePhase == StrokePhase.Recovery) 11f else -6f
+        val dipDeg = if (state.strokePhase == StrokePhase.Recovery) 10f else -5f
 
         // Right oar
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.translateM(modelMatrix, 0, boatX, bobY, boatZ)
         Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
-        Matrix.translateM(modelMatrix, 0, 0.78f, 0.42f, -0.35f)
+        Matrix.translateM(modelMatrix, 0, 0.84f, 0.45f, -0.30f)
         Matrix.rotateM(modelMatrix, 0, sweepDeg, 0f, 1f, 0f)
         Matrix.rotateM(modelMatrix, 0, dipDeg, 0f, 0f, 1f)
         drawWithModel(lowPolyProg, rightOarMesh)
@@ -393,7 +401,7 @@ class RiverGLRenderer(
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.translateM(modelMatrix, 0, boatX, bobY, boatZ)
         Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
-        Matrix.translateM(modelMatrix, 0, -0.78f, 0.42f, -0.35f)
+        Matrix.translateM(modelMatrix, 0, -0.84f, 0.45f, -0.30f)
         Matrix.rotateM(modelMatrix, 0, -sweepDeg, 0f, 1f, 0f)
         Matrix.rotateM(modelMatrix, 0, -dipDeg, 0f, 0f, 1f)
         drawWithModel(lowPolyProg, leftOarMesh)
@@ -412,13 +420,13 @@ class RiverGLRenderer(
         val cosH = cos(headingRad)
         val sinH = sin(headingRad)
         val sweepRad = Math.toRadians((-28f + smoothedHandle * 56f).toDouble()).toFloat()
-        val oarReach = 2.05f
+        val oarReach = 2.32f
 
         // Compute world coordinates of left & right oar blade tips
-        val rightLocalX = 0.78f + cos(sweepRad) * oarReach
-        val rightLocalZ = -0.35f - sin(sweepRad) * oarReach
-        val leftLocalX = -0.78f - cos(sweepRad) * oarReach
-        val leftLocalZ = -0.35f - sin(sweepRad) * oarReach
+        val rightLocalX = 0.84f + cos(sweepRad) * oarReach
+        val rightLocalZ = -0.30f - sin(sweepRad) * oarReach
+        val leftLocalX = -0.84f - cos(sweepRad) * oarReach
+        val leftLocalZ = -0.30f - sin(sweepRad) * oarReach
 
         val rx = boatX + rightLocalX * cosH - rightLocalZ * sinH
         val rz = boatZ + rightLocalX * sinH + rightLocalZ * cosH
@@ -520,7 +528,7 @@ class RiverGLRenderer(
             Matrix.setIdentityM(modelMatrix, 0)
             Matrix.translateM(modelMatrix, 0, gx, gy, gz)
             Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
-            Matrix.translateM(modelMatrix, 0, 0.78f, 0.42f, -0.35f)
+            Matrix.translateM(modelMatrix, 0, 0.84f, 0.45f, -0.30f)
             Matrix.rotateM(modelMatrix, 0, ghostSweepDeg, 0f, 1f, 0f)
             Matrix.rotateM(modelMatrix, 0, ghostDipDeg, 0f, 0f, 1f)
             drawWithModel(ghostProg, ghostRightOarMesh)
@@ -528,7 +536,7 @@ class RiverGLRenderer(
             Matrix.setIdentityM(modelMatrix, 0)
             Matrix.translateM(modelMatrix, 0, gx, gy, gz)
             Matrix.rotateM(modelMatrix, 0, yawDeg, 0f, 1f, 0f)
-            Matrix.translateM(modelMatrix, 0, -0.78f, 0.42f, -0.35f)
+            Matrix.translateM(modelMatrix, 0, -0.84f, 0.45f, -0.30f)
             Matrix.rotateM(modelMatrix, 0, -ghostSweepDeg, 0f, 1f, 0f)
             Matrix.rotateM(modelMatrix, 0, -ghostDipDeg, 0f, 0f, 1f)
             drawWithModel(ghostProg, ghostLeftOarMesh)
@@ -563,9 +571,11 @@ class RiverGLRenderer(
     }
 
     private fun maybePostProjectedTags(tags: List<ProjectedGhostTag>) {
+        if (tags.isEmpty() && lastPostedGhostEmpty) return
         val now = System.currentTimeMillis()
         if (now - lastProjectionPostMs >= 50L) {
             lastProjectionPostMs = now
+            lastPostedGhostEmpty = tags.isEmpty()
             onGhostTagsProjected(tags)
         }
     }
@@ -591,10 +601,12 @@ class RiverGLRenderer(
         if (sig == lastVisualSignature) return
         lastVisualSignature = sig
         boatHullMesh?.release()
+        rowerLegsMesh?.release()
         rowerBodyMesh?.release()
         leftOarMesh?.release()
         rightOarMesh?.release()
 
+        val jerseyColor = ColorRgb.fromHex(state.jerseyColorHex)
         boatHullMesh = GpuMesh.upload(
             LowPolyMeshes.buildBoatHull(
                 hullColor = ColorRgb.fromHex(state.hullColorHex),
@@ -602,9 +614,10 @@ class RiverGLRenderer(
                 deckColor = ColorRgb.fromHex(state.deckColorHex),
             ),
         )
+        rowerLegsMesh = GpuMesh.upload(LowPolyMeshes.buildRowerLegs(jerseyColor))
         rowerBodyMesh = GpuMesh.upload(
             LowPolyMeshes.buildRowerUpperBody(
-                jerseyColor = ColorRgb.fromHex(state.jerseyColorHex),
+                jerseyColor = jerseyColor,
                 capColor = ColorRgb.fromHex(state.capColorHex),
             ),
         )

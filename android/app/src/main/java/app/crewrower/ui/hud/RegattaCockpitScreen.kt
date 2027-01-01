@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -427,7 +428,7 @@ private fun LeftTelemetryRail(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.width(152.dp),
+        modifier = modifier.width(168.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Power Curve Sparkline
@@ -529,6 +530,8 @@ private fun LeftTelemetryRail(
                 color = if (telemetry.autoDragDelta > 0) CrewAmber else CrewTextPrimary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -676,16 +679,16 @@ private fun MetricCard(
 ) {
     Column(
         modifier = modifier
-            .height(78.dp)
+            .height(80.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(CrewGlassBg)
             .border(1.dp, CrewGlassBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(value, color = CrewTextPrimary, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-        Text(label, color = CrewTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = CrewTextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(label, color = CrewTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -705,23 +708,23 @@ private fun HeartRateCard(
     }
     Column(
         modifier = modifier
-            .height(78.dp)
+            .height(80.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(CrewGlassBg)
             .border(1.dp, CrewGlassBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(bpm?.toString() ?: "--", color = CrewTextPrimary, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-            Text("BPM", color = CrewTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+            Text(bpm?.toString() ?: "--", color = CrewTextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text("BPM", color = CrewTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth(0.85f),
+            modifier = Modifier.fillMaxWidth(0.88f),
         ) {
             Box(
                 modifier = Modifier
@@ -743,6 +746,7 @@ private fun HeartRateCard(
                 color = zoneColor,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
             )
         }
     }

@@ -5,6 +5,10 @@ import app.crewrower.waterway.ColorRgb
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -69,7 +73,7 @@ class GpuMesh(val vboId: Int, val vertexCount: Int) {
     }
 }
 
-/** Convenient builder for assembling flat-shaded low-poly geometry. */
+/** Convenient builder for assembling sculpted flat-shaded low-poly geometry. */
 class MeshBuilder(initialCapacity: Int = 1024) {
     private var data = FloatArray(initialCapacity)
     private var size = 0
@@ -104,6 +108,17 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         putVertex(x2, y2, z2, nx, ny, nz, color.r, color.g, color.b)
     }
 
+    /** Triangle with custom attribute payload in the normal slot (used by water shore/rapids masks). */
+    fun addCustomNormalTriangle(
+        x0: Float, y0: Float, z0: Float, n0x: Float, n0y: Float, n0z: Float, c0: ColorRgb,
+        x1: Float, y1: Float, z1: Float, n1x: Float, n1y: Float, n1z: Float, c1: ColorRgb,
+        x2: Float, y2: Float, z2: Float, n2x: Float, n2y: Float, n2z: Float, c2: ColorRgb,
+    ) {
+        putVertex(x0, y0, z0, n0x, n0y, n0z, c0.r, c0.g, c0.b)
+        putVertex(x1, y1, z1, n1x, n1y, n1z, c1.r, c1.g, c1.b)
+        putVertex(x2, y2, z2, n2x, n2y, n2z, c2.r, c2.g, c2.b)
+    }
+
     fun addQuad(
         x0: Float, y0: Float, z0: Float,
         x1: Float, y1: Float, z1: Float,
@@ -124,7 +139,6 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         val x0 = cx - hx; val x1 = cx + hx
         val y0 = cy - hy; val y1 = cy + hy
         val z0 = cz - hz; val z1 = cz + hz
-        // Front (+Z), Back (-Z), Left (-X), Right (+X), Top (+Y), Bottom (-Y)
         addQuad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, color)
         addQuad(x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, color)
         addQuad(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, color)
@@ -140,15 +154,48 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         color: ColorRgb,
     ) {
         val tipY = baseY + height
-        val step = (2.0 * Math.PI / sides).toFloat()
+        val step = (2.0 * PI / sides).toFloat()
         for (i in 0 until sides) {
             val a0 = i * step
             val a1 = (i + 1) * step
-            val x0 = cx + kotlin.math.cos(a0) * radius
-            val z0 = cz + kotlin.math.sin(a0) * radius
-            val x1 = cx + kotlin.math.cos(a1) * radius
-            val z1 = cz + kotlin.math.sin(a1) * radius
+            val x0 = cx + cos(a0) * radius
+            val z0 = cz + sin(a0) * radius
+            val x1 = cx + cos(a1) * radius
+            val z1 = cz + sin(a1) * radius
             addTriangle(x1, baseY, z1, x0, baseY, z0, cx, tipY, cz, color)
+        }
+    }
+
+    /** Organic jagged low-poly bough skirt for lush faceted pine trees. */
+    fun addIrregularCone(
+        cx: Float, baseY: Float, cz: Float,
+        radius: Float, height: Float,
+        sides: Int,
+        seed: Float,
+        colorLit: ColorRgb,
+        colorDark: ColorRgb,
+    ) {
+        val tipY = baseY + height
+        val step = (2.0 * PI / sides).toFloat()
+        val xs = FloatArray(sides)
+        val ys = FloatArray(sides)
+        val zs = FloatArray(sides)
+        for (i in 0 until sides) {
+            val a = i * step + seed * 0.4f
+            val rJitter = radius * (0.86f + 0.26f * sin(i * 2.3f + seed))
+            val yJitter = baseY + sin(i * 1.9f - seed) * (height * 0.08f)
+            xs[i] = cx + cos(a) * rJitter
+            ys[i] = yJitter
+            zs[i] = cz + sin(a) * rJitter
+        }
+        val tipX = cx + sin(seed * 1.7f) * radius * 0.06f
+        val tipZ = cz + cos(seed * 1.3f) * radius * 0.06f
+        for (i in 0 until sides) {
+            val j = (i + 1) % sides
+            val shade = if (i % 2 == 0) colorLit else colorDark
+            addTriangle(xs[j], ys[j], zs[j], xs[i], ys[i], zs[i], tipX, tipY, tipZ, shade)
+            // Underside shadow cap so boughs look solid from below
+            addTriangle(xs[i], ys[i], zs[i], xs[j], ys[j], zs[j], cx, baseY + height * 0.12f, cz, colorDark)
         }
     }
 
@@ -159,17 +206,147 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         color: ColorRgb,
     ) {
         val y1 = y0 + height
-        val step = (2.0 * Math.PI / sides).toFloat()
+        val step = (2.0 * PI / sides).toFloat()
         for (i in 0 until sides) {
             val a0 = i * step
             val a1 = (i + 1) * step
-            val c0 = kotlin.math.cos(a0); val s0 = kotlin.math.sin(a0)
-            val c1 = kotlin.math.cos(a1); val s1 = kotlin.math.sin(a1)
+            val c0 = cos(a0); val s0 = sin(a0)
+            val c1 = cos(a1); val s1 = sin(a1)
             addQuad(
                 cx + c1 * rBottom, y0, cz + s1 * rBottom,
                 cx + c0 * rBottom, y0, cz + s0 * rBottom,
                 cx + c0 * rTop, y1, cz + s0 * rTop,
                 cx + c1 * rTop, y1, cz + s1 * rTop,
+                color,
+            )
+        }
+    }
+
+    /**
+     * Tapered 3D faceted tube connecting arbitrary endpoints (ideal for sculpted limbs,
+     * wing rigger stays, oar shafts, and ergonomic grips).
+     */
+    fun addTaperedTube(
+        x0: Float, y0: Float, z0: Float,
+        x1: Float, y1: Float, z1: Float,
+        r0: Float, r1: Float,
+        sides: Int,
+        color: ColorRgb,
+        capEnds: Boolean = true,
+    ) {
+        val dx = x1 - x0
+        val dy = y1 - y0
+        val dz = z1 - z0
+        val len = sqrt(dx * dx + dy * dy + dz * dz)
+        if (len < 1e-5f) return
+        val ax = dx / len; val ay = dy / len; val az = dz / len
+
+        // Orthonormal basis (u, v) perpendicular to axis a
+        val refX = if (abs(ay) < 0.9f) 0f else 1f
+        val refY = if (abs(ay) < 0.9f) 1f else 0f
+        val refZ = 0f
+        var ux = ay * refZ - az * refY
+        var uy = az * refX - ax * refZ
+        var uz = ax * refY - ay * refX
+        val uLen = sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(1e-5f)
+        ux /= uLen; uy /= uLen; uz /= uLen
+        val vx = ay * uz - az * uy
+        val vy = az * ux - ax * uz
+        val vz = ax * uy - ay * ux
+
+        val step = (2.0 * PI / sides).toFloat()
+        for (i in 0 until sides) {
+            val a0 = i * step
+            val a1 = (i + 1) * step
+            val c0 = cos(a0); val s0 = sin(a0)
+            val c1 = cos(a1); val s1 = sin(a1)
+            val d0x = ux * c0 + vx * s0; val d0y = uy * c0 + vy * s0; val d0z = uz * c0 + vz * s0
+            val d1x = ux * c1 + vx * s1; val d1y = uy * c1 + vy * s1; val d1z = uz * c1 + vz * s1
+
+            val p00x = x0 + d0x * r0; val p00y = y0 + d0y * r0; val p00z = z0 + d0z * r0
+            val p01x = x0 + d1x * r0; val p01y = y0 + d1y * r0; val p01z = z0 + d1z * r0
+            val p10x = x1 + d0x * r1; val p10y = y1 + d0y * r1; val p10z = z1 + d0z * r1
+            val p11x = x1 + d1x * r1; val p11y = y1 + d1y * r1; val p11z = z1 + d1z * r1
+
+            addQuad(p00x, p00y, p00z, p01x, p01y, p01z, p11x, p11y, p11z, p10x, p10y, p10z, color)
+            if (capEnds) {
+                addTriangle(x0, y0, z0, p01x, p01y, p01z, p00x, p00y, p00z, color)
+                addTriangle(x1, y1, z1, p10x, p10y, p10z, p11x, p11y, p11z, color)
+            }
+        }
+    }
+
+    /** Faceted low-poly ellipsoid for organic clouds, rower head, deltoids, and mist puffs. */
+    fun addFacetedEllipsoid(
+        cx: Float, cy: Float, cz: Float,
+        rx: Float, ry: Float, rz: Float,
+        latSteps: Int,
+        lonSteps: Int,
+        topColor: ColorRgb,
+        bottomColor: ColorRgb = topColor,
+        jitter: Float = 0f,
+        seed: Float = 0f,
+    ) {
+        fun pt(lat: Int, lon: Int): FloatArray {
+            val phi = (-0.5 * PI + PI * lat.toDouble() / latSteps).toFloat()
+            val theta = (2.0 * PI * (lon % lonSteps).toDouble() / lonSteps).toFloat()
+            val cPhi = cos(phi)
+            val sPhi = sin(phi)
+            val cTh = cos(theta)
+            val sTh = sin(theta)
+            val j = if (jitter > 0f && lat > 0 && lat < latSteps) {
+                1f + jitter * sin(lat * 3.1f + (lon % lonSteps) * 2.3f + seed)
+            } else {
+                1f
+            }
+            return floatArrayOf(
+                cx + cPhi * cTh * rx * j,
+                cy + sPhi * ry * j,
+                cz + cPhi * sTh * rz * j,
+            )
+        }
+
+        for (lat in 0 until latSteps) {
+            val t = ((lat + 0.5f) / latSteps).coerceIn(0f, 1f)
+            val col = ColorRgb(
+                bottomColor.r + (topColor.r - bottomColor.r) * t,
+                bottomColor.g + (topColor.g - bottomColor.g) * t,
+                bottomColor.b + (topColor.b - bottomColor.b) * t,
+            )
+            for (lon in 0 until lonSteps) {
+                val p00 = pt(lat, lon)
+                val p01 = pt(lat, lon + 1)
+                val p10 = pt(lat + 1, lon)
+                val p11 = pt(lat + 1, lon + 1)
+                if (lat == 0) {
+                    addTriangle(p00[0], p00[1], p00[2], p10[0], p10[1], p10[2], p11[0], p11[1], p11[2], col)
+                } else if (lat == latSteps - 1) {
+                    addTriangle(p00[0], p00[1], p00[2], p10[0], p10[1], p10[2], p01[0], p01[1], p01[2], col)
+                } else {
+                    addQuad(
+                        p00[0], p00[1], p00[2],
+                        p10[0], p10[1], p10[2],
+                        p11[0], p11[1], p11[2],
+                        p01[0], p01[1], p01[2],
+                        col,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Connects two equal-length closed 3D rings (used for sculpted racing shells & athletic torsos). */
+    fun addLoftRings(ring0: Array<FloatArray>, ring1: Array<FloatArray>, color: ColorRgb) {
+        val n = ring0.size
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val a0 = ring0[i]; val a1 = ring0[j]
+            val b0 = ring1[i]; val b1 = ring1[j]
+            addQuad(
+                a0[0], a0[1], a0[2],
+                a1[0], a1[1], a1[2],
+                b1[0], b1[1], b1[2],
+                b0[0], b0[1], b0[2],
                 color,
             )
         }
@@ -181,8 +358,8 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         scale: Float = 1f,
         yawRad: Float = 0f,
     ) {
-        val cosY = kotlin.math.cos(yawRad)
-        val sinY = kotlin.math.sin(yawRad)
+        val cosY = cos(yawRad)
+        val sinY = sin(yawRad)
         val src = source.vertices
         var i = 0
         while (i + 8 < src.size) {

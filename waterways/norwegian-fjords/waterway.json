@@ -47,7 +47,8 @@
     { "startM": 2400, "endM": 3000, "type": "tailwind", "label": "TAILWIND", "dragDelta": -10 }
   ],
   "landmarks": [
-    { "name": "Harbor Jetty",     "distanceM": 320,  "side": -1, "lateralOffset": 2.0,  "type": "dock",          "scale": 1.2, "yawDeg": 15,  "color": "#8C6239", "announce": true },
+    { "name": "Fjord Cascade",    "distanceM": 195,  "side": 1,  "lateralOffset": 2.0,  "type": "waterfall",     "scale": 1.35, "yawDeg": -78, "color": "#CBEFFF", "announce": false },
+    { "name": "Harbor Jetty",     "distanceM": 320,  "side": -1, "lateralOffset": 2.0,  "type": "dock",          "scale": 1.2,  "yawDeg": 15,  "color": "#8C6239", "announce": true },
     { "name": "Nordic Lookout",   "distanceM": 920,  "side": -1, "lateralOffset": 14.0, "type": "castle_tower",  "scale": 1.5, "yawDeg": 30,  "color": "#8D99A6", "announce": true },
     { "name": "Glacial Narrows",  "distanceM": 1450, "side": 1,  "lateralOffset": 8.0,  "type": "boulder",       "scale": 2.2, "yawDeg": 45,  "color": "#64748B", "announce": true },
     { "name": "Twin Falls",       "distanceM": 1820, "side": 1,  "lateralOffset": 4.0,  "type": "waterfall",     "scale": 1.8, "yawDeg": -85, "color": "#CBEFFF", "announce": true },

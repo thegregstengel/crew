@@ -52,4 +52,21 @@ class BrakeProtocolAndV1ModelTest {
         assertTrue("Expected power curve samples", model.latestPowerCurve.isNotEmpty())
         assertNotNull(model.strokePhase)
     }
+
+    @Test
+    fun v2SessionRetainsStrokeWattsAndNormalizesDefaultDrag() {
+        val acc = SessionAccumulator(TelemetrySource.Serial, "/dev/ttyMT1")
+        acc.protocol = BrakeProtocolVersion.V2
+        acc.startOrResume()
+        // Default V1 preference (104) maps into mid-range V2 drag instead of max 20
+        val mappedDrag = acc.setBaseResistance(104)
+        assertTrue("Expected mid-range V2 drag, got $mappedDrag", mappedDrag in 5..12)
+
+        acc.onStroke(distance = 9.5f, powerWatts = 195f, distanceIsAbsolute = false)
+        // Zero-watt idle instant packet should not wipe stroke watts card to 0
+        acc.onInstantV2(watts = 0f, handleMeters = 0.14f)
+        val snap = acc.snapshot(connected = true)
+        assertEquals(9.5f, snap.distanceMeters, 0.01f)
+        assertEquals(195f, snap.watts ?: 0f, 0.01f)
+    }
 }

@@ -381,9 +381,9 @@ private fun WaterwaysHubTab(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(68.dp)
+                                .height(78.dp)
                                 .background(Brush.horizontalGradient(listOf(skyZenith, waterCol)))
-                                .padding(12.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Column(modifier = Modifier.align(Alignment.BottomStart)) {
                                 Text(pack.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
@@ -410,7 +410,9 @@ private fun WaterwaysHubTab(
                                 pack.description.ifEmpty { pack.subtitle },
                                 color = CrewTextSecondary,
                                 fontSize = 12.sp,
-                                maxLines = 2,
+                                lineHeight = 16.sp,
+                                maxLines = 3,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }
                     }
