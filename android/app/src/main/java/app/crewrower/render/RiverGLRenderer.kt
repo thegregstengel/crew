@@ -308,8 +308,8 @@ class RiverGLRenderer(
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, lookX, lookY, lookZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
-        val minVisible = state.distanceMeters - 60f
-        val maxVisible = state.distanceMeters + 460f
+        val minVisible = state.distanceMeters - 50f
+        val maxVisible = state.distanceMeters + 390f
 
         // 3. Draw visible low-poly terrain & landmark chunks
         GLES30.glUseProgram(lowPolyProg)
@@ -357,8 +357,14 @@ class RiverGLRenderer(
             chunk.water.draw()
         }
 
-        // 7. Draw player shell, leaning rower, live 2-bone IK arms, and backward-drive sweeping oars
-        drawPlayerBoat(boatX, bobY, boatZ, sample.headingRad, camX, camY, camZ)
+        // 7. Draw player shell (with dynamic drive bow-lift & subtle rapids roll), leaning rower, IK arms & oars
+        val driveSurgePitch = if (state.strokePhase == StrokePhase.Drive) {
+            (smoothedWatts / 260f).coerceIn(0f, 1.45f)
+        } else {
+            -(smoothedWatts / 650f).coerceIn(0f, 0.35f)
+        }
+        val hullRollDeg = sin(timeSec * (if (state.inRapids) 4.4f else 1.5f)) * (if (state.inRapids) 2.2f else 0.55f)
+        drawPlayerBoat(boatX, bobY, boatZ, sample.headingRad, driveSurgePitch, hullRollDeg, camX, camY, camZ)
 
         // 8. Spawn & draw 3D oar-blade splashes and bow spray particles
         updateAndDrawParticles(boatX, boatZ, sample.headingRad, state, dtSec, camX, camY, camZ)
@@ -456,6 +462,8 @@ class RiverGLRenderer(
         bobY: Float,
         boatZ: Float,
         headingRad: Float,
+        surgePitchDeg: Float,
+        hullRollDeg: Float,
         camX: Float,
         camY: Float,
         camZ: Float,
@@ -467,6 +475,8 @@ class RiverGLRenderer(
         Matrix.setIdentityM(boatBaseMatrix, 0)
         Matrix.translateM(boatBaseMatrix, 0, boatX, bobY, boatZ)
         Matrix.rotateM(boatBaseMatrix, 0, yawDeg, 0f, 1f, 0f)
+        Matrix.rotateM(boatBaseMatrix, 0, surgePitchDeg, 1f, 0f, 0f)
+        Matrix.rotateM(boatBaseMatrix, 0, hullRollDeg, 0f, 0f, 1f)
 
         // 1. Racing shell hull & wing riggers
         System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
@@ -594,17 +604,17 @@ class RiverGLRenderer(
         val powerScale = (0.7f + smoothedWatts / 220f).coerceIn(0.6f, 2.0f)
 
         if (state.strokePhase == StrokePhase.Drive && prevStrokePhase != StrokePhase.Drive) {
-            particles.spawnBurst(rx, 0.08f, rz, 7, 1.8f * powerScale, 2.4f * powerScale, pack.water.foam, 0.14f)
-            particles.spawnBurst(lx, 0.08f, lz, 7, 1.8f * powerScale, 2.4f * powerScale, pack.water.foam, 0.14f)
+            particles.spawnBurst(rx, 0.08f, rz, 10, 2.1f * powerScale, 2.7f * powerScale, pack.water.foam, 0.16f)
+            particles.spawnBurst(lx, 0.08f, lz, 10, 2.1f * powerScale, 2.7f * powerScale, pack.water.foam, 0.16f)
         }
         prevStrokePhase = state.strokePhase
 
-        if (state.strokePhase == StrokePhase.Drive && state.boatSpeedMps > 0.5f) {
+        if (state.strokePhase == StrokePhase.Drive && state.boatSpeedMps > 0.4f) {
             splashEmitAccumSec += dtSec
-            if (splashEmitAccumSec >= 0.065f) {
+            if (splashEmitAccumSec >= 0.055f) {
                 splashEmitAccumSec = 0f
-                particles.spawnBurst(rx, 0.06f, rz, 2, 1.3f * powerScale, 1.7f * powerScale, pack.water.foam, 0.11f)
-                particles.spawnBurst(lx, 0.06f, lz, 2, 1.3f * powerScale, 1.7f * powerScale, pack.water.foam, 0.11f)
+                particles.spawnBurst(rx, 0.06f, rz, 3, 1.5f * powerScale, 1.9f * powerScale, pack.water.foam, 0.12f)
+                particles.spawnBurst(lx, 0.06f, lz, 3, 1.5f * powerScale, 1.9f * powerScale, pack.water.foam, 0.12f)
             }
         }
 

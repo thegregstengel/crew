@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -98,6 +100,7 @@ fun RegattaCockpitScreen(
     waterwayRepository: WaterwayRepository,
     sceneStateRef: AtomicReference<RiverSceneState>,
     onGhostTagsProjected: (List<ProjectedGhostTag>) -> Unit,
+    onToggleSound: () -> Unit,
     onTogglePause: () -> Unit,
     onFinishRow: () -> Unit,
     onExitToHub: () -> Unit,
@@ -182,13 +185,20 @@ fun RegattaCockpitScreen(
             }
         }
 
-        // 5. Top-right Quick Controls (Drag/Settings, Pause, Finish)
+        // 5. Top-right Quick Controls (Sound, Drag/Settings, Pause, Finish)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            GlassIconButton(onClick = onToggleSound) {
+                Icon(
+                    if (state.soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                    contentDescription = if (state.soundEnabled) "Mute Audio" else "Enable Audio",
+                    tint = if (state.soundEnabled) CrewCyan else CrewTextSecondary,
+                )
+            }
             GlassIconButton(onClick = { showDragDialog = true }) {
                 Icon(Icons.Default.Settings, contentDescription = "Drag & Settings", tint = CrewTextPrimary)
             }
@@ -214,11 +224,11 @@ fun RegattaCockpitScreen(
                 .padding(start = 16.dp, bottom = 52.dp),
         )
 
-        // 7. Right Compact Vertical Race Map
+        // 7. Right Compact Vertical Race Map (quantized to whole meters to avoid redundant redraws)
         RaceMapRail(
             pack = pack,
             spline = spline,
-            playerMeters = state.telemetry.distanceMeters,
+            playerMeters = state.telemetry.distanceMeters.toInt().toFloat(),
             ghosts = state.liveGhostPositions,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -315,9 +325,32 @@ fun RegattaCockpitScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${completed.waterwayName} · ${completed.distanceMeters.toInt()}m in ${formatClock(completed.elapsedSec)}")
                         Text(
-                            "Avg Split: ${formatSplit(completed.avgSplitSecPer500)}  |  Avg Watts: ${completed.avgWatts.toInt()}W  |  ${completed.calories.toInt()} kcal",
+                            "Avg Split: ${formatSplit(completed.avgSplitSecPer500)}  |  Avg: ${completed.avgWatts.toInt()}W  |  Peak: ${completed.peakWatts.toInt()}W  |  ${completed.calories.toInt()} kcal",
                             color = CrewTextSecondary,
+                            fontSize = 13.sp,
                         )
+                        if (state.lastSessionStrokeWatts.size >= 2) {
+                            Spacer(Modifier.height(2.dp))
+                            Text("SESSION POWER BY STROKE", color = CrewTextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF0A1826))
+                                    .padding(6.dp),
+                            ) {
+                                val samples = state.lastSessionStrokeWatts
+                                val maxW = (samples.maxOrNull() ?: 220f).coerceAtLeast(120f)
+                                val path = Path()
+                                samples.forEachIndexed { idx, w ->
+                                    val x = idx.toFloat() / samples.lastIndex * size.width
+                                    val y = size.height - (w / maxW).coerceIn(0f, 1f) * (size.height * 0.85f) - 2f
+                                    if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, color = CrewCyan, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
+                            }
+                        }
                         if (result.newlyEarnedTrophies.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
                             Text("TROPHIES UNLOCKED", color = CrewAmber, fontWeight = FontWeight.Bold, fontSize = 13.sp)

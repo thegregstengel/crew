@@ -54,6 +54,10 @@ class UpdatePrefs(context: Context) {
     var forceMockRower: Boolean
         get() = prefs.getBoolean("force_mock", false)
         set(value) = prefs.edit().putBoolean("force_mock", value).apply()
+
+    var soundEnabled: Boolean
+        get() = prefs.getBoolean("sound_enabled", true)
+        set(value) = prefs.edit().putBoolean("sound_enabled", value).apply()
 }
 
 /**

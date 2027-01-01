@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "sunset-harbor",
+  "name": "Sunset Harbor",
+  "subtitle": "Twilight 2K sprint past coastal lighthouses & lantern piers",
+  "author": "Crew Core",
+  "version": "1.0.0",
+  "category": "real",
+  "difficulty": "easy",
+  "lengthMeters": 2000,
+  "description": "Glide across glassy coral-lit harbor waters flanked by pine headlands, glowing pier lanterns, coastal sea stacks, and a towering headland lighthouse.",
+  "sky": {
+    "zenith": "#1E3557",
+    "horizon": "#F29C85",
+    "fog": "#E8B0A0",
+    "sun": "#FFD580",
+    "fogDensity": 0.0038
+  },
+  "water": {
+    "shallow": "#1D7F99",
+    "deep": "#0C3652",
+    "foam": "#FFF1E6",
+    "flowSpeed": 1.1,
+    "waveHeight": 0.14
+  },
+  "terrain": {
+    "bankLow": "#445E46",
+    "bankMid": "#665E66",
+    "bankHigh": "#8A7B80",
+    "snowCap": "#E8C8C0",
+    "roughness": 0.95
+  },
+  "waypoints": [
+    { "distanceM": 0,    "x": 0.0,   "width": 40.0, "bankHeight": 18.0 },
+    { "distanceM": 450,  "x": 12.0,  "width": 38.0, "bankHeight": 22.0 },
+    { "distanceM": 950,  "x": -8.0,  "width": 34.0, "bankHeight": 26.0 },
+    { "distanceM": 1450, "x": 14.0,  "width": 36.0, "bankHeight": 20.0 },
+    { "distanceM": 2000, "x": 0.0,   "width": 48.0, "bankHeight": 16.0 }
+  ],
+  "zones": [
+    { "startM": 0,    "endM": 600,  "type": "calm",     "label": "HARBOR CALM", "dragDelta": 0 },
+    { "startM": 600,  "endM": 1150, "type": "headwind", "label": "SEA BREEZE",  "dragDelta": 10 },
+    { "startM": 1150, "endM": 1600, "type": "tailwind", "label": "TIDE PUSH",   "dragDelta": -8 },
+    { "startM": 1600, "endM": 2000, "type": "sprint",   "label": "FINISH BAY",  "dragDelta": -4 }
+  ],
+  "landmarks": [
+    { "name": "Marina Pier",        "distanceM": 240,  "side": -1, "lateralOffset": 2.0,  "type": "dock",          "scale": 1.3, "yawDeg": 12,  "color": "#8C6239", "announce": true },
+    { "name": "Lantern Breakwater", "distanceM": 620,  "side": 1,  "lateralOffset": 3.0,  "type": "boulder",       "scale": 2.0, "yawDeg": 35,  "color": "#64606A", "announce": true },
+    { "name": "Harbor Lighthouse",  "distanceM": 1080, "side": -1, "lateralOffset": 10.0, "type": "castle_tower",  "scale": 1.8, "yawDeg": 20,  "color": "#E2DDD5", "announce": true },
+    { "name": "Red Boathouse",      "distanceM": 1520, "side": 1,  "lateralOffset": 2.5,  "type": "dock",          "scale": 1.35,"yawDeg": -165,"color": "#8C6239", "announce": true },
+    { "name": "Harbor Finish",      "distanceM": 1980, "side": 0,  "lateralOffset": 0.0,  "type": "buoy",          "scale": 1.5, "yawDeg": 0,   "color": "#F59E0B", "announce": true }
+  ],
+  "scenery": {
+    "treeDensity": 0.85,
+    "treeStyle": "mixed",
+    "rockDensity": 1.0,
+    "lanternSpacingM": 110
+  }
+}

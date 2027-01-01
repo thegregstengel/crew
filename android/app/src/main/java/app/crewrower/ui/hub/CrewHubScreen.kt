@@ -1,8 +1,12 @@
 package app.crewrower.ui.hub
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -691,10 +695,36 @@ private fun BoathouseTab(
                             .clickable(enabled = unlocked) { onEquipBoat(boat.id) }
                             .padding(12.dp),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(18.dp).clip(CircleShape).background(parseComposeColor(boat.hullColorHex)))
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(parseComposeColor(boat.trimColorHex)))
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(parseComposeColor(boat.bladeColorHex)))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            // Stylized top-down preview of the racing shell & sculling oars
+                            val hullCol = parseComposeColor(boat.hullColorHex)
+                            val trimCol = parseComposeColor(boat.trimColorHex)
+                            val bladeCol = parseComposeColor(boat.bladeColorHex)
+                            Canvas(
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF0A2438)),
+                            ) {
+                                val cy = size.height * 0.5f
+                                // Swept sculling oars + colored spoon blades
+                                drawLine(Color(0xFF1E293B), Offset(size.width * 0.44f, cy), Offset(size.width * 0.28f, 4f), 2.5f)
+                                drawLine(Color(0xFF1E293B), Offset(size.width * 0.44f, cy), Offset(size.width * 0.28f, size.height - 4f), 2.5f)
+                                drawLine(bladeCol, Offset(size.width * 0.28f, 4f), Offset(size.width * 0.17f, 4f), 5f, cap = StrokeCap.Round)
+                                drawLine(bladeCol, Offset(size.width * 0.28f, size.height - 4f), Offset(size.width * 0.17f, size.height - 4f), 5f, cap = StrokeCap.Round)
+                                // Sleek teardrop racing shell silhouette
+                                val hull = Path().apply {
+                                    moveTo(size.width * 0.94f, cy)
+                                    lineTo(size.width * 0.58f, cy - 6.5f)
+                                    lineTo(size.width * 0.12f, cy - 3.5f)
+                                    lineTo(size.width * 0.12f, cy + 3.5f)
+                                    lineTo(size.width * 0.58f, cy + 6.5f)
+                                    close()
+                                }
+                                drawPath(hull, color = hullCol)
+                                drawLine(trimCol, Offset(size.width * 0.56f, cy), Offset(size.width * 0.88f, cy), 2.5f, cap = StrokeCap.Round)
+                            }
                             Spacer(Modifier.weight(1f))
                             Text(
                                 when {
@@ -738,12 +768,26 @@ private fun BoathouseTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(
+                            val jCol = parseComposeColor(jersey.jerseyColorHex)
+                            val cCol = parseComposeColor(jersey.capColorHex)
+                            Canvas(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(34.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(parseComposeColor(jersey.jerseyColorHex)),
-                            )
+                                    .background(Color(0xFF0A2438)),
+                            ) {
+                                // Cap preview on top + singlet silhouette with chevron
+                                drawCircle(cCol, radius = size.width * 0.16f, center = Offset(size.width * 0.5f, size.height * 0.24f))
+                                val vest = Path().apply {
+                                    moveTo(size.width * 0.26f, size.height * 0.40f)
+                                    lineTo(size.width * 0.74f, size.height * 0.40f)
+                                    lineTo(size.width * 0.68f, size.height * 0.90f)
+                                    lineTo(size.width * 0.32f, size.height * 0.90f)
+                                    close()
+                                }
+                                drawPath(vest, color = jCol)
+                                drawLine(Color(0xE6FFFFFF), Offset(size.width * 0.34f, size.height * 0.56f), Offset(size.width * 0.66f, size.height * 0.56f), 2.5f)
+                            }
                             Column {
                                 Text(jersey.name, color = CrewTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text(

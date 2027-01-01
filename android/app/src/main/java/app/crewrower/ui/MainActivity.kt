@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
                         waterwayRepository = viewModel.getWaterwayRepository(),
                         sceneStateRef = viewModel.sceneStateRef,
                         onGhostTagsProjected = viewModel::updateProjectedGhostTags,
+                        onToggleSound = viewModel::toggleSound,
                         onTogglePause = viewModel::togglePause,
                         onFinishRow = { viewModel.finishRow(completedCourse = false) },
                         onExitToHub = viewModel::exitToHub,
@@ -83,6 +84,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.onAppForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.onAppBackground()
     }
 
     override fun onNewIntent(intent: Intent) {
