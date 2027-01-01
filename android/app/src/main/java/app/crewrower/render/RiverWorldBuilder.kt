@@ -237,21 +237,20 @@ object RiverWorldBuilder {
     ): ColorRgb {
         val normH = (h / bankHeight.coerceAtLeast(12f)).coerceIn(0f, 2.2f)
         val base = when {
-            // Shoreline wet-rock / moss edge (ring 0)
-            ring == 0 -> lerpColor(t.bankMid, t.bankLow, 0.35f)
+            // Natural grassy/mossy shore slope meeting the water (zero concrete canal strip!)
+            ring == 0 -> lerpColor(t.bankLow, t.bankMid, (slope * 0.65f).coerceIn(0.10f, 0.55f))
             // High snowfields & crisp snow-capped alpine ridges
-            normH > 1.08f -> t.snowCap
-            normH > 0.84f && slope < 0.72f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.84f) / 0.24f).coerceIn(0f, 1f))
-            // Steep cliffs expose bare granite rock even at mid-low elevations
-            slope > 0.58f && normH > 0.16f -> lerpColor(t.bankMid, t.bankHigh, ((normH - 0.16f) / 0.65f).coerceIn(0f, 1f))
+            normH > 1.02f -> t.snowCap
+            normH > 0.78f && slope < 0.76f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.78f) / 0.24f).coerceIn(0f, 1f))
+            // Steep fjord cliffs expose warm granite/slate rock facets
+            slope > 0.48f && normH > 0.14f -> lerpColor(t.bankMid, t.bankHigh, ((normH - 0.14f) / 0.62f).coerceIn(0f, 1f))
             // Lush lower alpine meadow ledges
-            normH < 0.32f -> t.bankLow
-            normH < 0.68f -> lerpColor(t.bankLow, t.bankMid, ((normH - 0.32f) / 0.36f).coerceIn(0f, 1f))
+            normH < 0.30f -> t.bankLow
+            normH < 0.64f -> lerpColor(t.bankLow, t.bankMid, ((normH - 0.30f) / 0.34f).coerceIn(0f, 1f))
             else -> t.bankHigh
         }
-        // Subtle ambient occlusion near shoreline & organic per-facet variation
-        val ao = if (ring == 0) 0.84f else 1.0f
-        val mult = (ao + jitter).coerceIn(0.68f, 1.15f)
+        val ao = if (ring == 0) 0.90f else 1.0f
+        val mult = (ao + jitter).coerceIn(0.72f, 1.15f)
         return ColorRgb(
             (base.r * mult).coerceIn(0f, 1f),
             (base.g * mult).coerceIn(0f, 1f),
@@ -273,19 +272,19 @@ object RiverWorldBuilder {
         lantern: MeshData,
     ) {
         val rng = Random(pack.id.hashCode() * 31 + chunkIdx * 997)
-        val treeCount = (44 * pack.scenery.treeDensity).toInt().coerceIn(0, 72)
+        val treeCount = (64 * pack.scenery.treeDensity).toInt().coerceIn(0, 96)
         for (i in 0 until treeCount) {
             val d = startM + rng.nextFloat() * (endM - startM)
             if (d < -10f) continue
             val s = spline.sampleAt(d.coerceAtLeast(0f))
             val side = if (rng.nextBoolean()) 1f else -1f
-            // Plant trees on lower & mid fjord terraces (rings 0.58..1.25) seated right on terrain height
-            val ringFactor = 0.58f + rng.nextFloat() * 0.68f
+            // Dense layered pine clusters from shoreline ledges up to mid-cliff timberline
+            val ringFactor = 0.55f + rng.nextFloat() * 0.78f
             val x = s.x + side * (s.width * ringFactor)
-            val y = interpolateBankElevation(ringFactor, d, s.bankHeight, side, pack.terrain.roughness) - 0.35f
-            if (y > s.bankHeight * 0.78f) continue // Keep alpine timberline below snow peaks!
+            val y = interpolateBankElevation(ringFactor, d, s.bankHeight, side, pack.terrain.roughness) - 0.45f
+            if (y > s.bankHeight * 0.74f) continue
 
-            val scale = 0.85f + rng.nextFloat() * 1.15f
+            val scale = 0.72f + rng.nextFloat() * 1.10f
             val yaw = rng.nextFloat() * (2f * PI.toFloat())
             val mesh = when (pack.scenery.treeStyle) {
                 TreeStyle.Pine -> pineVariants[rng.nextInt(pineVariants.size)]

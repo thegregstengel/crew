@@ -39,6 +39,7 @@ class AnimationSystemsTest {
         assertTrue(LowPolyMeshes.buildOarInboard().vertexCount > 0)
         assertTrue(LowPolyMeshes.buildArmSegment().vertexCount > 0)
         assertTrue(LowPolyMeshes.buildPineTree().vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildDistantAlpineVista(ColorRgb(0.5f, 0.55f, 0.6f), ColorRgb(0.95f, 0.98f, 1f)).vertexCount > 0)
         assertTrue(LowPolyMeshes.buildBoulderCluster(ColorRgb(0.5f, 0.55f, 0.6f)).vertexCount > 0)
     }
 }

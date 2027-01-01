@@ -4,6 +4,14 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.01.2]
+
+- Concept-art fidelity overhaul matching the Regatta Cockpit visual bar:
+  - Organic multi-octave FBM rippled emerald-turquoise water (eliminating corrugated wave stripes) with alpine reflections, bank shadow depth, and oar-tip splash rings.
+  - Luminous pale alpine sky, sweeping distant snow-capped mountain vista closing the fjord horizon, warm-taupe craggy cliffs with grassy shore slopes (removing the concrete canal band), denser slender 6-tiered alpine pines, and prominent Twin Falls with perched cliff pines right in view.
+  - Higher-detail 12-sided sculpted athletic rower and hero concept-art camera framing.
+  - Restyled unified centered frosted-glass 5-metric bottom dock with dividers, glowing area-filled Power Curve, ticked white-cyan Stroke gauge, and inline `You` / `RAPIDS` / Ghost labels on the Race Map.
+
 ## [2027.01.01]
 
 - Full low-poly 3D Regatta Cockpit visual overhaul: reflective Fresnel turquoise fjord water with shoreline foam, V-wake, and hull cutout (zero water clipping into the cockpit), ridged snow-capped peaks, 5-tiered alpine pines, organic faceted clouds, and terraced waterfalls.

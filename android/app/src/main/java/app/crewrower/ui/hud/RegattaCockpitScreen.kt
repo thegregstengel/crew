@@ -235,13 +235,13 @@ fun RegattaCockpitScreen(
                 .padding(end = 16.dp, bottom = 52.dp),
         )
 
-        // 8. Bottom 5 Oversized High-Contrast Telemetry Cards
+        // 8. Unified Centered Frosted-Glass 5-Metric Telemetry Dock (matches Regatta Cockpit concept)
         BottomTelemetryDock(
             telemetry = state.telemetry,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .fillMaxWidth(0.72f)
+                .padding(bottom = 14.dp),
         )
 
         // Paused overlay banner
@@ -399,32 +399,32 @@ private fun BroadcastBanner(
     ) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(CrewGlassBg)
-                .border(1.dp, CrewGlassBorder, RoundedCornerShape(14.dp)),
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xCC0D1E2E))
+                .border(1.dp, Color(0x557CE8FF), RoundedCornerShape(16.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .width(360.dp)
+                    .width(410.dp)
                     .height(4.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, CrewCyan, Color.Transparent))),
+                    .background(Brush.horizontalGradient(listOf(Color(0x4422D3EE), CrewCyan, Color(0x4422D3EE)))),
             )
             Column(
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 11.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = "CREW · $waterwayName",
                     color = CrewTextPrimary,
-                    fontSize = 19.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.sp,
+                    letterSpacing = 1.2.sp,
                 )
                 if (landmarkLine.isNotEmpty()) {
                     Text(
                         text = landmarkLine,
-                        color = CrewTextSecondary,
+                        color = Color(0xFFD0E3EE),
                         fontSize = 13.sp,
                     )
                 }
@@ -478,21 +478,34 @@ private fun LeftTelemetryRail(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
+                    .height(66.dp),
             ) {
                 val samples = telemetry.powerCurveSamples
-                // Subtle baseline grid
-                drawLine(Color(0x33FFFFFF), Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1f)
-                drawLine(Color(0x33FFFFFF), Offset(0f, size.height * 0.92f), Offset(size.width, size.height * 0.92f), 1f)
+                drawLine(Color(0x28FFFFFF), Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1f)
+                drawLine(Color(0x38FFFFFF), Offset(0f, size.height * 0.94f), Offset(size.width, size.height * 0.94f), 1f)
                 if (samples.size >= 2) {
                     val maxW = (samples.maxOrNull() ?: 250f).coerceAtLeast(150f)
-                    val path = Path()
+                    val linePath = Path()
+                    val fillPath = Path()
                     samples.forEachIndexed { idx, w ->
-                        val x = idx.toFloat() / (samples.lastIndex) * size.width
-                        val y = size.height - (w / maxW).coerceIn(0f, 1f) * (size.height * 0.86f) - 4f
-                        if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        val x = idx.toFloat() / samples.lastIndex * size.width
+                        val y = size.height - (w / maxW).coerceIn(0f, 1f) * (size.height * 0.84f) - 4f
+                        if (idx == 0) {
+                            linePath.moveTo(x, y)
+                            fillPath.moveTo(x, size.height * 0.94f)
+                            fillPath.lineTo(x, y)
+                        } else {
+                            linePath.lineTo(x, y)
+                            fillPath.lineTo(x, y)
+                        }
                     }
-                    drawPath(path, color = CrewCyan, style = Stroke(width = 4f, cap = StrokeCap.Round))
+                    fillPath.lineTo(size.width, size.height * 0.94f)
+                    fillPath.close()
+                    drawPath(
+                        fillPath,
+                        brush = Brush.verticalGradient(listOf(Color(0x6622D3EE), Color(0x0522D3EE))),
+                    )
+                    drawPath(linePath, color = Color(0xFF4BF0FF), style = Stroke(width = 4f, cap = StrokeCap.Round))
                 }
             }
         }
@@ -515,31 +528,37 @@ private fun LeftTelemetryRail(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(18.dp)
+                        .width(20.dp)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF132638))
-                        .border(1.dp, CrewGlassBorder, RoundedCornerShape(9.dp)),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xAA0C1E2E))
+                        .border(1.dp, Color(0x5594B8CE), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    val frac = telemetry.handlePositionNorm.coerceIn(0.05f, 1f)
+                    val frac = telemetry.handlePositionNorm.coerceIn(0.06f, 1f)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .fillMaxHeight(frac)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(Brush.verticalGradient(listOf(CrewCyan, Color(0xFF0284C7)))),
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFFF2FAFF), CrewCyan))),
                     )
                 }
                 Column(
                     modifier = Modifier.fillMaxHeight(),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Finish", color = CrewTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.width(8.dp).height(1.dp).background(Color(0x88FFFFFF)))
+                        Text("Finish", color = CrewTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     telemetry.driveRecoveryRatio?.let { ratio ->
                         Text("1:${"%.1f".format(ratio)}", color = CrewCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("Catch", color = CrewTextSecondary, fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.width(8.dp).height(1.dp).background(Color(0x66FFFFFF)))
+                        Text("Catch", color = CrewTextSecondary, fontSize = 11.sp)
+                    }
                 }
             }
         }
@@ -645,22 +664,58 @@ private fun RaceMapRail(
                 drawPath(chevron, color = CrewCyan)
             }
 
-            // Compact legend tags at bottom of Race Map
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(2.dp),
-            ) {
-                ghosts.take(3).forEach { g ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(parseComposeColor(g.colorHex)),
+            // Inline labels alongside spline markers (You, Rapids, and Family Ghosts)
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val wPx = constraints.maxWidth.toFloat()
+                val hPx = constraints.maxHeight.toFloat()
+                val padY = 16f
+                val usableH = (hPx - padY * 2f).coerceAtLeast(1f)
+
+                val (px, py) = spline.normalizedPointAt(playerMeters)
+                Text(
+                    text = "You",
+                    color = CrewCyan,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.offset {
+                        IntOffset(
+                            x = (px * wPx + 12f).coerceIn(4f, (wPx - 36f).coerceAtLeast(4f)).roundToInt(),
+                            y = (hPx - padY - py * usableH - 8f).coerceIn(0f, (hPx - 16f).coerceAtLeast(0f)).roundToInt(),
                         )
-                        Text(g.name, color = CrewTextSecondary, fontSize = 9.sp)
-                    }
+                    },
+                )
+
+                pack.zones.firstOrNull { it.type == ZoneType.Rapids }?.let { rz ->
+                    val (rx, ry) = spline.normalizedPointAt((rz.startM + rz.endM) * 0.5f)
+                    Text(
+                        text = "RAPIDS",
+                        color = CrewOrange,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.offset {
+                            IntOffset(
+                                x = (rx * wPx - 44f).coerceIn(2f, (wPx - 48f).coerceAtLeast(2f)).roundToInt(),
+                                y = (hPx - padY - ry * usableH - 6f).coerceIn(0f, (hPx - 14f).coerceAtLeast(0f)).roundToInt(),
+                            )
+                        },
+                    )
+                }
+
+                ghosts.take(3).forEach { g ->
+                    val (gx, gy) = spline.normalizedPointAt(g.distanceMeters)
+                    Text(
+                        text = g.name,
+                        color = CrewTextPrimary,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.offset {
+                            IntOffset(
+                                x = (gx * wPx + 10f).coerceIn(4f, (wPx - 48f).coerceAtLeast(4f)).roundToInt(),
+                                y = (hPx - padY - gy * usableH - 7f).coerceIn(0f, (hPx - 14f).coerceAtLeast(0f)).roundToInt(),
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -673,60 +728,89 @@ private fun BottomTelemetryDock(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .height(82.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xD20D1F30))
+            .border(1.2.dp, Color(0x6658D8F0), RoundedCornerShape(18.dp))
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        MetricCard(
+        MetricCell(
             value = formatSplit(telemetry.splitSecPer500),
             label = "/500m",
             modifier = Modifier.weight(1f),
         )
-        MetricCard(
+        DockDivider()
+        MetricCell(
             value = "${telemetry.watts?.toInt() ?: 0} W",
             label = "WATTS",
             modifier = Modifier.weight(1f),
         )
-        MetricCard(
+        DockDivider()
+        MetricCell(
             value = "${telemetry.spm?.toInt() ?: 0}",
             label = "SPM",
-            modifier = Modifier.weight(1f),
+            emphasized = true,
+            modifier = Modifier.weight(0.9f),
         )
-        MetricCard(
+        DockDivider()
+        MetricCell(
             value = "%,d m".format(telemetry.distanceMeters.toInt()),
             label = formatClock(telemetry.elapsedSec),
             modifier = Modifier.weight(1.1f),
         )
-        HeartRateCard(
+        DockDivider()
+        HeartRateCell(
             bpm = telemetry.heartRateBpm,
             zone = telemetry.hrZone,
-            modifier = Modifier.weight(1.1f),
+            modifier = Modifier.weight(1.15f),
         )
     }
 }
 
 @Composable
-private fun MetricCard(
+private fun DockDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .fillMaxHeight(0.68f)
+            .background(Color(0x33A8D8EE)),
+    )
+}
+
+@Composable
+private fun MetricCell(
     value: String,
     label: String,
+    emphasized: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .height(80.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(CrewGlassBg)
-            .border(1.dp, CrewGlassBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier.padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(value, color = CrewTextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(label, color = CrewTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(
+            value,
+            color = CrewTextPrimary,
+            fontSize = if (emphasized) 30.sp else 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+        Text(
+            label,
+            color = CrewTextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            maxLines = 1,
+        )
     }
 }
 
 @Composable
-private fun HeartRateCard(
+private fun HeartRateCell(
     bpm: Int?,
     zone: Int?,
     modifier: Modifier = Modifier,
@@ -740,24 +824,19 @@ private fun HeartRateCard(
         else -> CrewTextSecondary
     }
     Column(
-        modifier = modifier
-            .height(80.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(CrewGlassBg)
-            .border(1.dp, CrewGlassBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier.padding(horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(bpm?.toString() ?: "--", color = CrewTextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            Text(bpm?.toString() ?: "--", color = CrewTextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             Text("BPM", color = CrewTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(3.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth(0.88f),
+            modifier = Modifier.fillMaxWidth(0.90f),
         ) {
             Box(
                 modifier = Modifier
@@ -775,10 +854,10 @@ private fun HeartRateCard(
                 )
             }
             Text(
-                text = zone?.let { "Z$it" } ?: "--",
+                text = zone?.let { "ZONE $it" } ?: "--",
                 color = zoneColor,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
             )
         }

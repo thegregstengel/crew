@@ -236,16 +236,15 @@ object LowPolyMeshes {
         val stripe = ColorRgb(0.93f, 0.97f, 1.0f)
         val hair = ColorRgb(0.16f, 0.12f, 0.10f)
 
-        // Athletic V-tapered lofted torso from hips (y=0.02) -> waist -> lats -> shoulders (y=0.53)
-        // [y, halfWidthX, halfDepthZ, centerZ, color]
+        // Athletic V-tapered 12-sided lofted torso from hips (y=0.02) -> waist -> lats -> shoulders (y=0.54)
         val torsoLevels = arrayOf(
-            floatArrayOf(0.02f, 0.165f, 0.115f,  0.01f),
-            floatArrayOf(0.14f, 0.155f, 0.105f,  0.00f),
-            floatArrayOf(0.28f, 0.195f, 0.120f, -0.01f),
-            floatArrayOf(0.42f, 0.235f, 0.125f, -0.01f),
-            floatArrayOf(0.52f, 0.210f, 0.105f, -0.01f),
+            floatArrayOf(0.02f, 0.168f, 0.115f,  0.01f),
+            floatArrayOf(0.14f, 0.158f, 0.106f,  0.00f),
+            floatArrayOf(0.28f, 0.205f, 0.122f, -0.01f),
+            floatArrayOf(0.43f, 0.250f, 0.128f, -0.01f),
+            floatArrayOf(0.53f, 0.222f, 0.108f, -0.01f),
         )
-        val ringSides = 8
+        val ringSides = 12
         val rings = Array(torsoLevels.size) { lvl ->
             val y = torsoLevels[lvl][0]
             val rx = torsoLevels[lvl][1]
@@ -253,7 +252,6 @@ object LowPolyMeshes {
             val cz = torsoLevels[lvl][3]
             Array(ringSides) { k ->
                 val a = (2.0 * PI * k / ringSides).toFloat()
-                // Subtle back spine contour & athletic chest profile
                 val backFlatten = if (sin(a) > 0.3f) 0.90f else 1.0f
                 floatArrayOf(cos(a) * rx, y, cz + sin(a) * rz * backFlatten)
             }
@@ -265,55 +263,53 @@ object LowPolyMeshes {
                 2 -> jerseyColor
                 else -> jerseyBright
             }
-            // Note: ring angle goes +X -> +Z, so passing (rings[lvl+1], rings[lvl]) yields outward normals!
             b.addLoftRings(rings[lvl + 1], rings[lvl], col)
         }
-        // Shoulder/collar top cap
+        // Trapezius / shoulder collar taper
         val topRing = rings.last()
         for (k in 0 until ringSides) {
             val j = (k + 1) % ringSides
             b.addTriangle(
                 topRing[j][0], topRing[j][1], topRing[j][2],
                 topRing[k][0], topRing[k][1], topRing[k][2],
-                0f, 0.56f, -0.01f,
+                0f, 0.58f, -0.01f,
                 jerseyDark,
             )
         }
 
-        // Bold back jersey V-chevron & accent stripes (cleanly proud of torso surface)
+        // Stylized geometric back singlet panels + crisp white emblem band (matches Regatta Cockpit)
         b.addQuad(
-            -0.135f, 0.365f, 0.124f,
-             0.135f, 0.365f, 0.124f,
-             0.165f, 0.435f, 0.127f,
-            -0.165f, 0.435f, 0.127f,
+            -0.145f, 0.375f, 0.127f,
+             0.145f, 0.375f, 0.127f,
+             0.178f, 0.445f, 0.130f,
+            -0.178f, 0.445f, 0.130f,
             stripe,
         )
         b.addQuad(
-            -0.095f, 0.235f, 0.121f,
-             0.095f, 0.235f, 0.121f,
-             0.125f, 0.340f, 0.124f,
-            -0.125f, 0.340f, 0.124f,
+            -0.105f, 0.235f, 0.124f,
+             0.105f, 0.235f, 0.124f,
+             0.138f, 0.350f, 0.127f,
+            -0.138f, 0.350f, 0.127f,
             jerseyBright,
         )
-        // Racing singlet straps over shoulders + rounded deltoid shoulder sockets
+        // Racing singlet straps + broad athletic deltoid caps
         for (side in listOf(-1f, 1f)) {
-            b.addTaperedTube(0.11f * side, 0.47f, 0.09f, 0.13f * side, 0.54f, -0.04f, 0.036f, 0.032f, 5, jerseyDark)
-            b.addFacetedEllipsoid(0.240f * side, 0.465f, -0.01f, 0.072f, 0.070f, 0.074f, 3, 6, skin, skinShade)
+            b.addTaperedTube(0.115f * side, 0.47f, 0.092f, 0.135f * side, 0.55f, -0.04f, 0.038f, 0.034f, 6, jerseyDark)
+            b.addFacetedEllipsoid(0.255f * side, 0.47f, -0.01f, 0.082f, 0.076f, 0.080f, 4, 8, skin, skinShade)
         }
 
-        // Sculpted athletic neck & smooth rounded faceted head
-        b.addTaperedTube(0f, 0.52f, -0.01f, 0f, 0.64f, -0.018f, 0.068f, 0.056f, 7, skinShade)
-        b.addFacetedEllipsoid(0f, 0.725f, -0.018f, 0.096f, 0.116f, 0.104f, 4, 8, skin, skinShade)
-        // Smooth hair nape trim (subtle ears tucked cleanly into head silhouette)
-        b.addFacetedEllipsoid(0f, 0.715f, 0.022f, 0.094f, 0.074f, 0.084f, 3, 8, hair, shade(hair, 0.8f))
+        // Smooth athletic neck & 10-sided rounded head
+        b.addTaperedTube(0f, 0.53f, -0.01f, 0f, 0.645f, -0.018f, 0.070f, 0.056f, 8, skinShade)
+        b.addFacetedEllipsoid(0f, 0.73f, -0.018f, 0.098f, 0.118f, 0.106f, 5, 10, skin, skinShade)
+        b.addFacetedEllipsoid(0f, 0.718f, 0.022f, 0.095f, 0.074f, 0.085f, 4, 10, hair, shade(hair, 0.8f))
 
-        // Sleek low-poly sport cap dome + curved forward visor + back strap accent
+        // Sleek sport cap dome + curved forward visor + cyan back strap
         val capHighlight = ColorRgb(
             (capColor.r * 1.35f + 0.08f).coerceAtMost(0.95f),
             (capColor.g * 1.35f + 0.12f).coerceAtMost(0.98f),
             (capColor.b * 1.35f + 0.16f).coerceAtMost(1.0f),
         )
-        b.addFacetedEllipsoid(0f, 0.785f, -0.015f, 0.105f, 0.076f, 0.113f, 3, 8, capHighlight, capColor)
+        b.addFacetedEllipsoid(0f, 0.79f, -0.015f, 0.106f, 0.078f, 0.114f, 4, 10, capHighlight, capColor)
         b.addQuad(
             -0.090f, 0.755f, -0.105f,
              0.090f, 0.755f, -0.105f,
@@ -467,28 +463,63 @@ object LowPolyMeshes {
         return b.build()
     }
 
-    /** Wide stepped fjord cliff amphitheater sloping naturally back into the mountainside. */
-    fun buildWaterfallCliff(): MeshData {
+    /**
+     * Sweeping distant snow-capped alpine mountain range that closes off the fjord horizon
+     * in misty glacial silhouettes (rendered far ahead of the player so the valley never
+     * ends in an empty flat horizon).
+     */
+    fun buildDistantAlpineVista(rockColor: ColorRgb, snowColor: ColorRgb): MeshData {
         val b = MeshBuilder(1024)
-        val cliffMid = ColorRgb(0.40f, 0.44f, 0.48f)
-        val cliffDark = ColorRgb(0.28f, 0.32f, 0.37f)
-        val cliffWarm = ColorRgb(0.49f, 0.47f, 0.44f)
-        val moss = ColorRgb(0.30f, 0.44f, 0.28f)
-
-        // Broad stepped granite ledges anchored back into the fjord slope (zero mushroom silhouette!)
-        b.addFacetedEllipsoid(-7.2f, 6.2f, -4.5f, 6.8f, 8.2f, 6.5f, 4, 6, cliffWarm, cliffDark, jitter = 0.20f, seed = 1.4f)
-        b.addFacetedEllipsoid( 7.6f, 5.8f, -4.2f, 6.6f, 7.6f, 6.2f, 4, 6, cliffMid, cliffDark, jitter = 0.20f, seed = 2.8f)
-        b.addFacetedEllipsoid( 0.2f, 8.0f, -6.2f, 9.8f, 9.8f, 6.4f, 4, 7, cliffMid, cliffDark, jitter = 0.16f, seed = 4.1f)
-        // Mossy shoulder terraces flanking the spill lip
-        b.addFacetedEllipsoid(-8.5f, 11.8f, -7.2f, 5.8f, 3.2f, 5.2f, 3, 6, moss, cliffMid, jitter = 0.16f, seed = 5.1f)
-        b.addFacetedEllipsoid( 8.8f, 11.2f, -6.8f, 5.6f, 3.0f, 5.0f, 3, 6, moss, cliffMid, jitter = 0.16f, seed = 5.9f)
-        // Shoreline granite boulders framing the turquoise splash pool
-        b.addFacetedEllipsoid(-5.8f, 0.9f, 1.4f, 3.0f, 1.8f, 2.5f, 3, 5, cliffMid, cliffDark, jitter = 0.24f, seed = 6.2f)
-        b.addFacetedEllipsoid( 6.0f, 0.7f, 1.6f, 2.8f, 1.6f, 2.3f, 3, 5, cliffWarm, cliffDark, jitter = 0.24f, seed = 7.1f)
+        val rockDark = shade(rockColor, 0.78f)
+        val iceShadow = ColorRgb(
+            (snowColor.r * 0.84f).coerceIn(0f, 1f),
+            (snowColor.g * 0.90f).coerceIn(0f, 1f),
+            (snowColor.b * 0.98f).coerceIn(0f, 1f),
+        )
+        // [x, zOffset, baseRadius, height, snowStartFrac, seed]
+        val peaks = arrayOf(
+            floatArrayOf(-135f, -20f, 78f, 92f, 0.42f, 1.1f),
+            floatArrayOf( -72f, -35f, 64f, 74f, 0.45f, 2.3f),
+            floatArrayOf( -22f, -55f, 52f, 54f, 0.48f, 3.7f),
+            floatArrayOf(  26f, -60f, 56f, 60f, 0.46f, 4.9f),
+            floatArrayOf(  84f, -32f, 68f, 82f, 0.42f, 6.2f),
+            floatArrayOf( 148f, -18f, 82f, 98f, 0.40f, 7.5f),
+        )
+        for (p in peaks) {
+            val px = p[0]; val pz = p[1]; val r = p[2]; val h = p[3]; val sf = p[4]; val sd = p[5]
+            b.addIrregularCone(px, -4f, pz, r, h, 7, sd, rockColor, rockDark)
+            b.addIrregularCone(px, h * sf - 2f, pz, r * (1f - sf) * 1.06f, h * (1f - sf) + 3f, 7, sd + 1.4f, snowColor, iceShadow)
+        }
         return b.build()
     }
 
-    /** Wide twin cascading whitewater ribbons pouring over stepped fjord ledges into mist clouds. */
+    /** Wide stepped warm-taupe fjord cliff amphitheater with perched alpine pines along the crest. */
+    fun buildWaterfallCliff(): MeshData {
+        val b = MeshBuilder(1536)
+        val cliffWarm = ColorRgb(0.54f, 0.47f, 0.41f)
+        val cliffMid = ColorRgb(0.45f, 0.42f, 0.40f)
+        val cliffDark = ColorRgb(0.32f, 0.31f, 0.33f)
+        val moss = ColorRgb(0.34f, 0.48f, 0.28f)
+        val pine = buildPineTree(0.75f, tintOffset = -0.02f, seed = 2.1f)
+
+        // Broad stepped granite cliff wall anchored deep back into the mountainside
+        b.addFacetedEllipsoid(-8.2f, 6.8f, -4.8f, 7.4f, 9.2f, 6.8f, 4, 6, cliffWarm, cliffDark, jitter = 0.18f, seed = 1.4f)
+        b.addFacetedEllipsoid( 8.6f, 6.4f, -4.4f, 7.2f, 8.6f, 6.4f, 4, 6, cliffMid, cliffDark, jitter = 0.18f, seed = 2.8f)
+        b.addFacetedEllipsoid( 0.2f, 8.8f, -6.5f, 11.0f, 10.6f, 6.8f, 4, 7, cliffWarm, cliffDark, jitter = 0.15f, seed = 4.1f)
+        // Lush mossy cliff crest ledges + perched spruce silhouettes right above the falls!
+        b.addFacetedEllipsoid(-8.6f, 13.5f, -7.0f, 6.4f, 3.0f, 5.2f, 3, 6, moss, cliffMid, jitter = 0.14f, seed = 5.1f)
+        b.addFacetedEllipsoid( 8.8f, 12.8f, -6.6f, 6.2f, 2.8f, 5.0f, 3, 6, moss, cliffMid, jitter = 0.14f, seed = 5.9f)
+        b.appendTransformed(pine, -9.2f, 14.5f, -5.8f, 0.95f, 0.4f)
+        b.appendTransformed(pine, -6.4f, 15.2f, -6.4f, 1.15f, 1.8f)
+        b.appendTransformed(pine,  6.8f, 14.4f, -5.6f, 1.05f, 3.1f)
+        b.appendTransformed(pine,  9.6f, 13.8f, -5.2f, 0.85f, 4.7f)
+        // Dark granite shoreline boulders framing the turquoise splash pool
+        b.addFacetedEllipsoid(-6.4f, 1.0f, 1.4f, 3.4f, 2.0f, 2.6f, 3, 5, cliffMid, cliffDark, jitter = 0.24f, seed = 6.2f)
+        b.addFacetedEllipsoid( 6.6f, 0.8f, 1.6f, 3.2f, 1.8f, 2.4f, 3, 5, cliffWarm, cliffDark, jitter = 0.24f, seed = 7.1f)
+        return b.build()
+    }
+
+    /** Wide gleaming twin cascading waterfalls pouring over the fjord cliff into billowing mist. */
     fun buildWaterfallCascade(color: ColorRgb): MeshData {
         val b = MeshBuilder(1024)
         val bright = ColorRgb(
@@ -496,7 +527,7 @@ object LowPolyMeshes {
             (color.g * 1.15f).coerceAtMost(1f),
             (color.b * 1.15f).coerceAtMost(1f),
         )
-        val foam = ColorRgb(0.96f, 0.99f, 1.0f)
+        val foam = ColorRgb(0.97f, 0.99f, 1.0f)
 
         fun addRibbon(cx: Float, halfW: Float, topY: Float, zTop: Float, zBottom: Float) {
             val segs = 7
@@ -507,8 +538,8 @@ object LowPolyMeshes {
                 val y1 = topY * (1f - t1)
                 val z0 = zTop + (zBottom - zTop) * (t0 * t0 * 0.55f + t0 * 0.45f)
                 val z1 = zTop + (zBottom - zTop) * (t1 * t1 * 0.55f + t1 * 0.45f)
-                val w0 = halfW * (0.82f + t0 * 0.48f)
-                val w1 = halfW * (0.82f + t1 * 0.48f)
+                val w0 = halfW * (0.82f + t0 * 0.52f)
+                val w1 = halfW * (0.82f + t1 * 0.52f)
                 val col = if (s % 2 == 0) foam else bright
                 b.addQuad(
                     cx - w1, y1, z1,
@@ -519,43 +550,44 @@ object LowPolyMeshes {
                 )
             }
         }
-        // Prominent twin falls just like the Regatta Cockpit concept
-        addRibbon(-2.4f, 2.25f, 15.8f, -2.2f, 1.4f)
-        addRibbon( 2.8f, 1.80f, 14.2f, -2.0f, 1.5f)
-        addRibbon( 0.4f, 0.85f, 12.6f, -1.8f, 1.2f)
+        // Iconic wide twin cascades matching Regatta Cockpit concept art
+        addRibbon(-3.2f, 2.35f, 16.5f, -2.2f, 1.5f)
+        addRibbon( 3.1f, 2.55f, 17.8f, -2.0f, 1.6f)
+        addRibbon( 0.2f, 0.95f, 13.8f, -1.8f, 1.3f)
 
         // Billowing white mist clouds at the base splash pool
-        b.addFacetedEllipsoid(-2.3f, 1.3f, 1.9f, 3.8f, 1.7f, 2.6f, 3, 6, foam, bright, jitter = 0.14f, seed = 1.7f)
-        b.addFacetedEllipsoid( 2.7f, 1.1f, 1.8f, 3.3f, 1.5f, 2.4f, 3, 6, foam, bright, jitter = 0.14f, seed = 3.2f)
-        b.addFacetedEllipsoid( 0.2f, 0.8f, 2.5f, 4.8f, 1.2f, 2.4f, 3, 6, foam, color, jitter = 0.12f, seed = 4.9f)
+        b.addFacetedEllipsoid(-3.0f, 1.4f, 2.0f, 4.2f, 1.9f, 2.8f, 3, 6, foam, bright, jitter = 0.14f, seed = 1.7f)
+        b.addFacetedEllipsoid( 3.1f, 1.5f, 2.1f, 4.4f, 2.0f, 2.9f, 3, 6, foam, bright, jitter = 0.14f, seed = 3.2f)
+        b.addFacetedEllipsoid( 0.1f, 0.9f, 2.8f, 5.4f, 1.3f, 2.6f, 3, 6, foam, color, jitter = 0.12f, seed = 4.9f)
         return b.build()
     }
 
-    /** Rich 5-tiered organic faceted alpine pine tree (zero sterile stacked cones!). */
+    /** Tall, slender, dense 6-tiered Norwegian alpine spruce/pine tree. */
     fun buildPineTree(scale: Float = 1f, tintOffset: Float = 0f, seed: Float = 1f): MeshData {
-        val b = MeshBuilder(768)
-        val trunk = ColorRgb(0.32f, 0.21f, 0.13f)
+        val b = MeshBuilder(896)
+        val trunk = ColorRgb(0.30f, 0.20f, 0.13f)
         val leafDark = ColorRgb(
-            (0.11f + tintOffset).coerceIn(0.05f, 0.38f),
-            (0.28f + tintOffset).coerceIn(0.14f, 0.56f),
-            0.16f,
+            (0.11f + tintOffset).coerceIn(0.05f, 0.34f),
+            (0.26f + tintOffset).coerceIn(0.13f, 0.50f),
+            0.15f,
         )
         val leafMid = ColorRgb(
-            (0.16f + tintOffset).coerceIn(0.08f, 0.45f),
-            (0.39f + tintOffset).coerceIn(0.20f, 0.66f),
-            0.20f,
+            (0.16f + tintOffset).coerceIn(0.08f, 0.40f),
+            (0.36f + tintOffset).coerceIn(0.18f, 0.60f),
+            0.18f,
         )
         val leafLit = ColorRgb(
-            (0.22f + tintOffset).coerceIn(0.10f, 0.52f),
-            (0.49f + tintOffset).coerceIn(0.26f, 0.74f),
-            0.24f,
+            (0.23f + tintOffset).coerceIn(0.10f, 0.48f),
+            (0.45f + tintOffset).coerceIn(0.24f, 0.68f),
+            0.22f,
         )
-        b.addCylinder(0f, -0.3f * scale, 0f, 0.34f * scale, 0.16f * scale, 2.4f * scale, 6, trunk)
-        b.addIrregularCone(0f, 1.35f * scale, 0f, 2.25f * scale, 2.75f * scale, 7, seed + 0.3f, leafMid, leafDark)
-        b.addIrregularCone(0f, 2.75f * scale, 0f, 1.90f * scale, 2.55f * scale, 7, seed + 1.5f, leafLit, leafDark)
-        b.addIrregularCone(0f, 4.10f * scale, 0f, 1.52f * scale, 2.35f * scale, 7, seed + 2.9f, leafMid, leafDark)
-        b.addIrregularCone(0f, 5.35f * scale, 0f, 1.12f * scale, 2.05f * scale, 6, seed + 4.1f, leafLit, leafMid)
-        b.addIrregularCone(0f, 6.45f * scale, 0f, 0.72f * scale, 1.75f * scale, 5, seed + 5.7f, leafLit, leafMid)
+        b.addCylinder(0f, -0.4f * scale, 0f, 0.26f * scale, 0.12f * scale, 2.2f * scale, 5, trunk)
+        b.addIrregularCone(0f, 1.15f * scale, 0f, 1.72f * scale, 2.55f * scale, 7, seed + 0.3f, leafMid, leafDark)
+        b.addIrregularCone(0f, 2.45f * scale, 0f, 1.50f * scale, 2.40f * scale, 7, seed + 1.4f, leafLit, leafDark)
+        b.addIrregularCone(0f, 3.70f * scale, 0f, 1.26f * scale, 2.25f * scale, 7, seed + 2.6f, leafMid, leafDark)
+        b.addIrregularCone(0f, 4.90f * scale, 0f, 1.00f * scale, 2.05f * scale, 6, seed + 3.9f, leafLit, leafMid)
+        b.addIrregularCone(0f, 6.00f * scale, 0f, 0.72f * scale, 1.85f * scale, 6, seed + 5.1f, leafMid, leafDark)
+        b.addIrregularCone(0f, 7.05f * scale, 0f, 0.44f * scale, 1.65f * scale, 5, seed + 6.3f, leafLit, leafMid)
         return b.build()
     }
 

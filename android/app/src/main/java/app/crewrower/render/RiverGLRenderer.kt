@@ -136,6 +136,7 @@ class RiverGLRenderer(
     private var ghostBodyMesh: GpuMesh? = null
     private var ghostLeftOarMesh: GpuMesh? = null
     private var ghostRightOarMesh: GpuMesh? = null
+    private var distantVistaMesh: GpuMesh? = null
     private var cloudMesh: GpuMesh? = null
     private var birdLeftWingMesh: GpuMesh? = null
     private var birdRightWingMesh: GpuMesh? = null
@@ -201,6 +202,9 @@ class RiverGLRenderer(
         ghostRightOarMesh = GpuMesh.upload(LowPolyMeshes.buildOar(ghostTint, 1f))
         ghostLeftOarMesh = GpuMesh.upload(LowPolyMeshes.buildOar(ghostTint, -1f))
 
+        distantVistaMesh = GpuMesh.upload(
+            LowPolyMeshes.buildDistantAlpineVista(pack.terrain.bankHigh, pack.terrain.snowCap),
+        )
         val cloudTint = ColorRgb(
             (0.75f + pack.sky.horizon.r * 0.25f).coerceAtMost(1f),
             (0.75f + pack.sky.horizon.g * 0.25f).coerceAtMost(1f),
@@ -256,7 +260,7 @@ class RiverGLRenderer(
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
-        Matrix.perspectiveM(projMatrix, 0, 54f, aspect, 0.2f, 560f)
+        Matrix.perspectiveM(projMatrix, 0, 52f, aspect, 0.2f, 580f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -296,13 +300,13 @@ class RiverGLRenderer(
 
         val fwdX = sample.tangentX
         val fwdZ = sample.tangentZ
-        val camDistBack = 2.68f + surgePullback
+        val camDistBack = 2.15f + surgePullback
         val camX = boatX - fwdX * camDistBack
-        val camY = 1.72f + bobY * 0.35f
+        val camY = 1.54f + bobY * 0.30f
         val camZ = boatZ - fwdZ * camDistBack
 
         val lookX = boatX + fwdX * 24f
-        val lookY = 0.76f
+        val lookY = 0.84f
         val lookZ = boatZ + fwdZ * 24f
 
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, lookX, lookY, lookZ, 0f, 1f, 0f)
@@ -311,9 +315,13 @@ class RiverGLRenderer(
         val minVisible = state.distanceMeters - 50f
         val maxVisible = state.distanceMeters + 390f
 
-        // 3. Draw visible low-poly terrain & landmark chunks
+        // 3. Draw distant alpine mountain vista closing off the misty fjord horizon + terrain chunks
         GLES30.glUseProgram(lowPolyProg)
         bindCommonLighting(camX, camY, camZ)
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, boatX + fwdX * 330f, -2f, boatZ + fwdZ * 330f)
+        drawLowPolyMesh(distantVistaMesh)
+
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         GLES30.glUniformMatrix4fv(lpModelLoc, 1, false, modelMatrix, 0)
@@ -323,7 +331,7 @@ class RiverGLRenderer(
             chunk.terrain.draw()
         }
 
-        // 4. Draw drifting low-poly clouds and soaring flapping birds
+        // 4. Draw soaring alpine birds (clean luminous sky matching Regatta Cockpit concept)
         drawCloudsAndBirds(boatX, boatZ, timeSec)
 
         // 5. Draw animated cascading waterfalls
@@ -416,21 +424,7 @@ class RiverGLRenderer(
     }
 
     private fun drawCloudsAndBirds(boatX: Float, boatZ: Float, timeSec: Float) {
-        val cloudSpan = 420f
-        for (i in 0 until 12) {
-            val zSlot = ((i * 37f + timeSec * 1.2f) % cloudSpan)
-            val cz = boatZ - 55f - zSlot
-            val lateralBase = ((i * 53 % 170) - 85).toFloat()
-            val cx = boatX + lateralBase + sin(timeSec * 0.08f + i) * 14f
-            val cy = 58f + (i % 4) * 9.5f
-            val scale = 0.85f + (i % 3) * 0.35f
-
-            Matrix.setIdentityM(modelMatrix, 0)
-            Matrix.translateM(modelMatrix, 0, cx, cy, cz)
-            Matrix.scaleM(modelMatrix, 0, scale, scale * 0.8f, scale)
-            drawLowPolyMesh(cloudMesh)
-        }
-
+        // Keep the alpine sky clean & airy (no blocky sky slabs); soaring birds add gentle motion
         GLES30.glDisable(GLES30.GL_CULL_FACE)
         for (b in 0 until 6) {
             val flockCenterZ = boatZ - 75f - (b / 3) * 85f
