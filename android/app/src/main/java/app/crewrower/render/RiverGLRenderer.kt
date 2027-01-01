@@ -143,6 +143,13 @@ class RiverGLRenderer(
     private var lastVisualSignature = ""
 
     private val particles = SplashParticleSystem(150)
+    private val armBuilder = MeshBuilder(12288)
+    private val dynamicArmsMesh = DynamicGpuMesh(12288)
+    private val armSkin = ColorRgb(0.87f, 0.65f, 0.49f)
+    private val armSkinWarm = ColorRgb(0.79f, 0.57f, 0.42f)
+    private val armRadii = floatArrayOf(0.068f, 0.086f, 0.076f, 0.062f, 0.050f, 0.039f)
+    private val armColors = arrayOf(armSkin, armSkin, armSkin, armSkinWarm, armSkinWarm)
+    private val armPts = Array(6) { FloatArray(3) }
 
     private val projMatrix = FloatArray(16)
     private val viewMatrix = FloatArray(16)
@@ -183,6 +190,7 @@ class RiverGLRenderer(
 
         skyVbo = uploadSkyQuad()
         particles.initGpu()
+        dynamicArmsMesh.initGpu()
 
         val cpuChunks = RiverWorldBuilder.buildChunks(pack, spline, repository)
         chunks = cpuChunks.map {
@@ -321,13 +329,13 @@ class RiverGLRenderer(
 
         val fwdX = sample.tangentX
         val fwdZ = sample.tangentZ
-        val camDistBack = 3.62f + surgePullback
+        val camDistBack = 3.38f + surgePullback
         val camX = boatX - fwdX * camDistBack
-        val camY = 1.50f + bobY * 0.20f
+        val camY = 1.56f + bobY * 0.20f
         val camZ = boatZ - fwdZ * camDistBack
 
         val lookX = boatX + fwdX * 24f
-        val lookY = -1.05f
+        val lookY = -0.60f
         val lookZ = boatZ + fwdZ * 24f
 
         Matrix.setLookAtM(viewMatrix, 0, camX, camY, camZ, lookX, lookY, lookZ, 0f, 1f, 0f)
@@ -514,20 +522,21 @@ class RiverGLRenderer(
         Matrix.rotateM(modelMatrix, 0, torsoPitchDeg, 1f, 0f, 0f)
         drawLowPolyMesh(rowerBodyMesh)
 
-        // 3. Complete 100% collinear sculling oars pivoted at (±0.88, 0.50, -0.22) + live 2-bone IK arms locked onto grips!
+        // 3. Complete 100% collinear sculling oars + seamless 6-station faceted anatomical IK arms (zero seams!)
         val sweepDeg = 10f - smoothedHandle * 28f
         val sweepRad = Math.toRadians(sweepDeg.toDouble()).toFloat()
         val dipRad = Math.toRadians(smoothedDipDeg.toDouble()).toFloat()
-        val baseLen = sqrt(1f + 0.25f * 0.25f)
+        val baseLen = sqrt(1f + 0.28f * 0.28f)
         val localGripX = -0.52f / baseLen
-        val localGripY = 0.52f * 0.25f / baseLen
+        val localGripY = 0.52f * 0.28f / baseLen
 
+        armBuilder.reset()
         for (side in listOf(-1f, 1f)) {
             val pinX = 0.88f * side
             val pinY = 0.50f
             val pinZ = -0.22f
 
-            // Exact collinear inboard grip position matching the rotated oar matrix (RotY(side*sweep) * RotZ(side*dip))
+            // Exact collinear inboard grip position matching rotated oar matrix (RotY(side*sweep) * RotZ(side*dip))
             val gx0 = localGripX * side
             val gy0 = localGripY
             val cDip = cos(dipRad * side); val sDip = sin(dipRad * side)
@@ -538,16 +547,34 @@ class RiverGLRenderer(
             val handY = pinY + gy1
             val handZ = pinZ - gx1 * sSw
 
-            val shX = 0.244f * side
-            val shY = hipY + (0.486f * cosP - (-0.008f) * sinP)
-            val shZ = seatSlideZ + (0.486f * sinP + (-0.008f) * cosP)
+            // Seamless 6-station chain: inner trap -> rounded deltoid -> mid-bicep -> tucked elbow -> forearm -> hand!
+            val trapX = 0.160f * side
+            val trapY = hipY + (0.542f * cosP - (-0.010f) * sinP)
+            val trapZ = seatSlideZ + (0.542f * sinP + (-0.010f) * cosP)
 
-            val elbowX = shX + side * (0.112f + smoothedHandle * 0.04f)
-            val elbowY = shY - 0.140f - smoothedHandle * 0.01f
-            val elbowZ = (shZ + handZ) * 0.5f + 0.07f + smoothedHandle * 0.05f
+            val deltX = 0.240f * side
+            val deltY = hipY + (0.488f * cosP - (-0.008f) * sinP)
+            val deltZ = seatSlideZ + (0.488f * sinP + (-0.008f) * cosP)
 
-            drawBoatLocalSegment(upperArmMesh, shX, shY, shZ, elbowX, elbowY, elbowZ)
-            drawBoatLocalSegment(forearmMesh, elbowX, elbowY, elbowZ, handX, handY, handZ)
+            val elbowX = deltX + side * (0.114f + smoothedHandle * 0.04f)
+            val elbowY = deltY - 0.140f - smoothedHandle * 0.01f
+            val elbowZ = (deltZ + handZ) * 0.5f + 0.07f + smoothedHandle * 0.05f
+
+            val bicepX = (deltX + elbowX) * 0.5f + side * 0.010f
+            val bicepY = (deltY + elbowY) * 0.5f + 0.006f
+            val bicepZ = (deltZ + elbowZ) * 0.5f
+
+            val foreX = elbowX * 0.48f + handX * 0.52f
+            val foreY = elbowY * 0.48f + handY * 0.52f
+            val foreZ = elbowZ * 0.48f + handZ * 0.52f
+
+            armPts[0][0] = trapX;  armPts[0][1] = trapY;  armPts[0][2] = trapZ
+            armPts[1][0] = deltX;  armPts[1][1] = deltY;  armPts[1][2] = deltZ
+            armPts[2][0] = bicepX; armPts[2][1] = bicepY; armPts[2][2] = bicepZ
+            armPts[3][0] = elbowX; armPts[3][1] = elbowY; armPts[3][2] = elbowZ
+            armPts[4][0] = foreX;  armPts[4][1] = foreY;  armPts[4][2] = foreZ
+            armPts[5][0] = handX;  armPts[5][1] = handY;  armPts[5][2] = handZ
+            armBuilder.addFacetedChain(armPts, armRadii, sides = 7, colors = armColors)
 
             System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
             Matrix.translateM(modelMatrix, 0, pinX, pinY, pinZ)
@@ -556,6 +583,11 @@ class RiverGLRenderer(
             Matrix.rotateM(modelMatrix, 0, smoothedFeatherDeg, 1f, 0f, 0f)
             drawLowPolyMesh(if (side > 0f) rightOarMesh else leftOarMesh)
         }
+        System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+        GLES30.glUniformMatrix4fv(lpModelLoc, 1, false, modelMatrix, 0)
+        GLES30.glUniformMatrix4fv(lpMvpLoc, 1, false, mvpMatrix, 0)
+        dynamicArmsMesh.updateAndDraw(armBuilder)
     }
 
     /** Draws a unit-length (+Z 0..1) mesh stretched cleanly from (x0,y0,z0) to (x1,y1,z1) in boat space. */

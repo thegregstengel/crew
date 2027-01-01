@@ -4,6 +4,12 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.01.7]
+
+- Real-tablet concept-art perfection pass on hero rower, boat & oars:
+  - Seamless zero-GC dynamic 6-station faceted anatomical arms (`addFacetedChain` + `DynamicGpuMesh`) eliminating shoulder & elbow joint creases completely across the entire rowing stroke.
+  - Extended cockpit aft into the bottom dock (removing the blank white stern-deck gap), positioned the bold cyan V-chevron right beneath the bottom dock, slightly widened the pointed white bow framing the rower's neck, and angled the gleaming white+teal spoon blades right to the waterline cleanly above the dock corners.
+
 ## [2027.01.01.6]
 
 - Exact Regatta Cockpit character & racing-shell overhaul matched side-by-side against concept art:

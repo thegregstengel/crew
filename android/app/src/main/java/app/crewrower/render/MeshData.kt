@@ -73,10 +73,50 @@ class GpuMesh(val vboId: Int, val vertexCount: Int) {
     }
 }
 
+/** Reusable zero-GC dynamic VBO for seamlessly animated low-poly meshes (e.g. continuous IK arms). */
+class DynamicGpuMesh(maxFloats: Int) {
+    private var vboId = 0
+    private val buffer: FloatBuffer = ByteBuffer.allocateDirect(maxFloats * 4)
+        .order(ByteOrder.nativeOrder())
+        .asFloatBuffer()
+
+    fun initGpu() {
+        val ids = IntArray(1)
+        GLES30.glGenBuffers(1, ids, 0)
+        vboId = ids[0]
+    }
+
+    fun updateAndDraw(builder: MeshBuilder) {
+        val floatCount = builder.rawFloatCount()
+        if (vboId == 0 || floatCount <= 0) return
+        val vertCount = floatCount / MeshData.FLOATS_PER_VERTEX
+        buffer.clear()
+        buffer.put(builder.rawArray(), 0, floatCount)
+        buffer.flip()
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vboId)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, floatCount * 4, buffer, GLES30.GL_DYNAMIC_DRAW)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, MeshData.STRIDE_BYTES, 0)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, MeshData.STRIDE_BYTES, 12)
+        GLES30.glEnableVertexAttribArray(2)
+        GLES30.glVertexAttribPointer(2, 3, GLES30.GL_FLOAT, false, MeshData.STRIDE_BYTES, 24)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, vertCount)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+    }
+}
+
 /** Convenient builder for assembling sculpted flat-shaded low-poly geometry. */
 class MeshBuilder(initialCapacity: Int = 1024) {
     private var data = FloatArray(initialCapacity)
     private var size = 0
+
+    fun reset() {
+        size = 0
+    }
+
+    fun rawArray(): FloatArray = data
+    fun rawFloatCount(): Int = size
 
     fun addTriangle(
         x0: Float, y0: Float, z0: Float,
@@ -272,6 +312,123 @@ class MeshBuilder(initialCapacity: Int = 1024) {
             if (capEnds) {
                 addTriangle(x0, y0, z0, p01x, p01y, p01z, p00x, p00y, p00z, color)
                 addTriangle(x1, y1, z1, p10x, p10y, p10z, p11x, p11y, p11z, color)
+            }
+        }
+    }
+
+    /**
+     * Continuous parallel-transport multi-station faceted anatomical limb (zero joint seams
+     * between shoulder -> deltoid -> bicep -> elbow -> forearm -> hand!).
+     */
+    fun addFacetedChain(
+        pts: Array<FloatArray>,
+        radii: FloatArray,
+        sides: Int,
+        colors: Array<ColorRgb>,
+        capStart: Boolean = true,
+        capEnd: Boolean = true,
+    ) {
+        val nPts = pts.size
+        if (nPts < 2) return
+        val rings = Array(nPts) { Array(sides) { FloatArray(3) } }
+        var prevUx = 0f; var prevUy = 0f; var prevUz = 0f
+        var hasPrev = false
+        val step = (2.0 * PI / sides).toFloat()
+
+        for (idx in 0 until nPts) {
+            var ax: Float; var ay: Float; var az: Float
+            when (idx) {
+                0 -> {
+                    ax = pts[1][0] - pts[0][0]; ay = pts[1][1] - pts[0][1]; az = pts[1][2] - pts[0][2]
+                }
+                nPts - 1 -> {
+                    ax = pts[nPts - 1][0] - pts[nPts - 2][0]
+                    ay = pts[nPts - 1][1] - pts[nPts - 2][1]
+                    az = pts[nPts - 1][2] - pts[nPts - 2][2]
+                }
+                else -> {
+                    var d0x = pts[idx][0] - pts[idx - 1][0]; var d0y = pts[idx][1] - pts[idx - 1][1]; var d0z = pts[idx][2] - pts[idx - 1][2]
+                    val l0 = sqrt(d0x * d0x + d0y * d0y + d0z * d0z).coerceAtLeast(1e-5f)
+                    d0x /= l0; d0y /= l0; d0z /= l0
+                    var d1x = pts[idx + 1][0] - pts[idx][0]; var d1y = pts[idx + 1][1] - pts[idx][1]; var d1z = pts[idx + 1][2] - pts[idx][2]
+                    val l1 = sqrt(d1x * d1x + d1y * d1y + d1z * d1z).coerceAtLeast(1e-5f)
+                    d1x /= l1; d1y /= l1; d1z /= l1
+                    ax = d0x + d1x; ay = d0y + d1y; az = d0z + d1z
+                }
+            }
+            val aLen = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(1e-5f)
+            ax /= aLen; ay /= aLen; az /= aLen
+
+            var ux: Float; var uy: Float; var uz: Float
+            if (!hasPrev) {
+                val refX = if (abs(ay) < 0.9f) 0f else 1f
+                val refY = if (abs(ay) < 0.9f) 1f else 0f
+                ux = -az * refY
+                uy = az * refX
+                uz = ax * refY - ay * refX
+                hasPrev = true
+            } else {
+                val dotP = prevUx * ax + prevUy * ay + prevUz * az
+                ux = prevUx - ax * dotP
+                uy = prevUy - ay * dotP
+                uz = prevUz - az * dotP
+            }
+            val uLen = sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(1e-5f)
+            ux /= uLen; uy /= uLen; uz /= uLen
+            prevUx = ux; prevUy = uy; prevUz = uz
+
+            val vx = ay * uz - az * uy
+            val vy = az * ux - ax * uz
+            val vz = ax * uy - ay * ux
+            val r = radii[idx]
+            val px = pts[idx][0]; val py = pts[idx][1]; val pz = pts[idx][2]
+            for (k in 0 until sides) {
+                val ang = k * step
+                val ca = cos(ang) * r
+                val sa = sin(ang) * r
+                rings[idx][k][0] = px + ux * ca + vx * sa
+                rings[idx][k][1] = py + uy * ca + vy * sa
+                rings[idx][k][2] = pz + uz * ca + vz * sa
+            }
+        }
+
+        for (idx in 0 until nPts - 1) {
+            val r0 = rings[idx]; val r1 = rings[idx + 1]
+            val col = colors[idx.coerceAtMost(colors.lastIndex)]
+            for (k in 0 until sides) {
+                val j = (k + 1) % sides
+                addQuad(
+                    r0[k][0], r0[k][1], r0[k][2],
+                    r0[j][0], r0[j][1], r0[j][2],
+                    r1[j][0], r1[j][1], r1[j][2],
+                    r1[k][0], r1[k][1], r1[k][2],
+                    col,
+                )
+            }
+        }
+        if (capStart) {
+            val col0 = colors[0]
+            for (k in 0 until sides) {
+                val j = (k + 1) % sides
+                addTriangle(
+                    pts[0][0], pts[0][1], pts[0][2],
+                    rings[0][j][0], rings[0][j][1], rings[0][j][2],
+                    rings[0][k][0], rings[0][k][1], rings[0][k][2],
+                    col0,
+                )
+            }
+        }
+        if (capEnd) {
+            val col1 = colors[colors.lastIndex]
+            val last = nPts - 1
+            for (k in 0 until sides) {
+                val j = (k + 1) % sides
+                addTriangle(
+                    pts[last][0], pts[last][1], pts[last][2],
+                    rings[last][k][0], rings[last][k][1], rings[last][k][2],
+                    rings[last][j][0], rings[last][j][1], rings[last][j][2],
+                    col1,
+                )
             }
         }
     }

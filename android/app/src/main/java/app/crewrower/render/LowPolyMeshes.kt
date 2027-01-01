@@ -25,15 +25,15 @@ object LowPolyMeshes {
         val b = MeshBuilder(2560)
         // Stations from bow (-Z) to stern (+Z): [z, halfWidth, keelY, chineY, gunwaleY]
         val stations = arrayOf(
-            floatArrayOf(-5.40f, 0.016f, 0.24f, 0.28f, 0.32f),
-            floatArrayOf(-4.10f, 0.135f, 0.08f, 0.17f, 0.34f),
-            floatArrayOf(-2.80f, 0.250f, -0.02f, 0.10f, 0.36f),
-            floatArrayOf(-1.55f, 0.325f, -0.07f, 0.08f, 0.38f),
+            floatArrayOf(-5.40f, 0.016f, 0.24f, 0.28f, 0.33f),
+            floatArrayOf(-4.10f, 0.145f, 0.08f, 0.17f, 0.35f),
+            floatArrayOf(-2.80f, 0.265f, -0.02f, 0.10f, 0.37f),
+            floatArrayOf(-1.55f, 0.330f, -0.07f, 0.08f, 0.38f),
             floatArrayOf(-0.65f, 0.360f, -0.09f, 0.07f, 0.39f),
-            floatArrayOf( 0.15f, 0.375f, -0.10f, 0.07f, 0.40f),
-            floatArrayOf( 0.75f, 0.370f, -0.08f, 0.08f, 0.39f),
-            floatArrayOf( 1.75f, 0.355f, -0.04f, 0.11f, 0.38f),
-            floatArrayOf( 2.85f, 0.305f, 0.03f, 0.15f, 0.36f),
+            floatArrayOf( 0.25f, 0.375f, -0.10f, 0.07f, 0.40f),
+            floatArrayOf( 1.02f, 0.365f, -0.08f, 0.08f, 0.39f),
+            floatArrayOf( 1.95f, 0.345f, -0.04f, 0.11f, 0.38f),
+            floatArrayOf( 2.95f, 0.295f, 0.03f, 0.15f, 0.36f),
         )
         val hullShade = shade(hullColor, 0.86f)
         val gunwaleCol = ColorRgb(
@@ -162,26 +162,26 @@ object LowPolyMeshes {
             }
         }
 
-        // Iconic bold cyan V-chevron on stern deck (CCW +Y upward normal, z = 1.18..1.60 -> right below bottom dock!)
+        // Iconic bold cyan V-chevron on stern deck (CCW +Y upward normal, z = 1.08..1.72 -> right below real bottom dock!)
         b.addQuad(
-            -0.27f, 0.415f, 1.18f,
-            -0.11f, 0.410f, 1.60f,
-             0.00f, 0.416f, 1.60f,
-            -0.11f, 0.422f, 1.18f,
+            -0.27f, 0.415f, 1.08f,
+            -0.11f, 0.408f, 1.72f,
+             0.00f, 0.415f, 1.72f,
+            -0.11f, 0.422f, 1.08f,
             trimColor,
         )
         b.addQuad(
-            0.11f, 0.422f, 1.18f,
-            0.00f, 0.416f, 1.60f,
-            0.11f, 0.410f, 1.60f,
-            0.27f, 0.415f, 1.18f,
+            0.11f, 0.422f, 1.08f,
+            0.00f, 0.415f, 1.72f,
+            0.11f, 0.408f, 1.72f,
+            0.27f, 0.415f, 1.08f,
             trimColor,
         )
         // Subtle bow tip cyan dart (CCW +Y upward normal)
-        b.addTriangle(-0.09f, 0.365f, -4.15f, 0f, 0.342f, -5.15f, 0.09f, 0.365f, -4.15f, trimColor)
+        b.addTriangle(-0.09f, 0.375f, -4.15f, 0f, 0.352f, -5.15f, 0.09f, 0.375f, -4.15f, trimColor)
 
-        // Aft cockpit bulkhead closing cleanly right behind rower's seat
-        b.addQuad(-0.30f, 0.14f, 0.75f, 0.30f, 0.14f, 0.75f, 0.32f, 0.39f, 0.75f, -0.32f, 0.39f, 0.75f, innerWall)
+        // Aft cockpit bulkhead closing cleanly at z = 1.02 behind rower's seat
+        b.addQuad(-0.30f, 0.14f, 1.02f, 0.30f, 0.14f, 1.02f, 0.32f, 0.39f, 1.02f, -0.32f, 0.39f, 1.02f, innerWall)
 
         // Bow visibility ball & cockpit tracks
         b.addFacetedEllipsoid(0f, 0.32f, -5.42f, 0.032f, 0.032f, 0.042f, 3, 5, bowBall, shade(bowBall, 0.85f))
@@ -430,17 +430,8 @@ object LowPolyMeshes {
         // 4) Tight bold crisp white "CREW" wordmark centered right on the turquoise yoke
         addCrewBackWordmark(b, z = 0.138f, yCenter = 0.484f, color = white)
 
-        // 5) Sculpted faceted athletic trapezius-to-deltoid shoulder bridges & caps
-        for (side in listOf(-1f, 1f)) {
-            b.addTaperedTube(
-                0.160f * side, 0.542f, -0.010f,
-                0.244f * side, 0.486f, -0.008f,
-                0.068f, 0.084f, 7, skin,
-            )
-            b.addFacetedEllipsoid(0.244f * side, 0.486f, -0.008f, 0.084f, 0.082f, 0.080f, 4, 7, skin, skinWarm)
-        }
-
-        // 6) Faceted taller adult athletic head, dark brown hair nape, subtle ears & fuller two-tone cap
+        // 5) Faceted taller adult athletic head, dark brown hair nape, subtle ears & fuller two-tone cap
+        // (Seamless 6-station faceted shoulders/deltoids/arms are rendered dynamically via addFacetedChain!)
         val hx = 0f; val hy = 0.748f; val hz = -0.014f
         b.addFacetedEllipsoid(hx, hy, hz, 0.092f, 0.120f, 0.104f, 6, 10, skin, skinWarm)
         b.addFacetedEllipsoid(
@@ -558,9 +549,9 @@ object LowPolyMeshes {
         val collarColor = ColorRgb(0.74f, 0.86f, 0.26f)
         val bladeWhite = ColorRgb(0.95f, 0.97f, 0.99f)
 
-        val dLen = kotlin.math.sqrt(1f + 0.25f * 0.25f)
+        val dLen = kotlin.math.sqrt(1f + 0.28f * 0.28f)
         val dx = sideSign / dLen
-        val dy = -0.25f / dLen
+        val dy = -0.28f / dLen
 
         fun pt(t: Float): FloatArray = floatArrayOf(dx * t, dy * t, 0f)
 
@@ -568,10 +559,10 @@ object LowPolyMeshes {
         val pGripEnd = pt(-0.37f)
         val pCollarIn = pt(-0.06f)
         val pCollarOut = pt(0.17f)
-        val pBlade0 = pt(0.66f)
-        val pBlade1 = pt(0.83f)
-        val pBlade2 = pt(0.96f)
-        val pBladeTip = pt(1.11f)
+        val pBlade0 = pt(0.72f)
+        val pBlade1 = pt(0.90f)
+        val pBlade2 = pt(1.03f)
+        val pBladeTip = pt(1.19f)
 
         b.addTaperedTube(pHand[0], pHand[1], 0f, pGripEnd[0], pGripEnd[1], 0f, 0.025f, 0.023f, 6, gripColor)
         b.addTaperedTube(pGripEnd[0], pGripEnd[1], 0f, pCollarIn[0], pCollarIn[1], 0f, 0.022f, 0.025f, 6, shaftColor)
