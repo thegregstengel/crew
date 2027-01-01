@@ -29,9 +29,11 @@ class SessionAccumulator(
     private var heartRateBpm: Int? = null
     private var weightKg: Float = 75f
 
-    // v2 handle kinematics tracking
+    // v2 handle kinematics tracking (auto-calibrated from live idle/stroke range)
     private var v2HandleNorm: Float = 0f
     private var v2LastHandle: Float? = null
+    private var v2HandleMin: Float? = null
+    private var v2HandleMax: Float? = null
     private var v2StrokePhase: StrokePhase = StrokePhase.Idle
     private val v2DriveWatts = ArrayList<Float>(64)
     private var v2PowerCurve: List<Float> = emptyList()
@@ -59,6 +61,8 @@ class SessionAccumulator(
         splitSamples = 0
         v2HandleNorm = 0f
         v2LastHandle = null
+        v2HandleMin = null
+        v2HandleMax = null
         v2StrokePhase = StrokePhase.Idle
         v2DriveWatts.clear()
         v2PowerCurve = emptyList()
@@ -166,17 +170,30 @@ class SessionAccumulator(
             wattSamples += 1
         }
         if (handleMeters != null) {
-            val clamped = ((handleMeters - 0.12f) / 1.25f).coerceIn(0f, 1f)
+            // Auto-calibrate Catch (min) and Finish (max) from real V2 handle sensor range
+            val minH = v2HandleMin?.let { cur ->
+                if (handleMeters < cur) handleMeters else cur
+            } ?: handleMeters
+            v2HandleMin = minH
+            val maxH = v2HandleMax?.let { cur ->
+                if (handleMeters > cur) handleMeters else cur
+            } ?: (minH + 1.15f)
+            v2HandleMax = maxH
+            val span = (maxH - minH).coerceAtLeast(0.85f)
+            val clamped = ((handleMeters - minH) / span).coerceIn(0f, 1f)
+
             val prev = v2LastHandle
             if (prev != null) {
                 val delta = handleMeters - prev
-                if (delta > 0.005f) {
+                if (delta > 0.008f) {
                     if (v2StrokePhase != StrokePhase.Drive) v2DriveWatts.clear()
                     v2StrokePhase = StrokePhase.Drive
                     v2DriveWatts.add(lastInstantWatts)
                     if (v2DriveWatts.size >= 4) v2PowerCurve = v2DriveWatts.takeLast(28)
-                } else if (delta < -0.005f) {
+                } else if (delta < -0.008f) {
                     v2StrokePhase = StrokePhase.Recovery
+                } else if (clamped < 0.04f && lastInstantWatts < 5f) {
+                    v2StrokePhase = StrokePhase.Idle
                 }
             }
             v2HandleNorm = clamped

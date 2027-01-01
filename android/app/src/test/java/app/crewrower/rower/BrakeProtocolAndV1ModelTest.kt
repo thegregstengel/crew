@@ -63,10 +63,16 @@ class BrakeProtocolAndV1ModelTest {
         assertTrue("Expected mid-range V2 drag, got $mappedDrag", mappedDrag in 5..12)
 
         acc.onStroke(distance = 9.5f, powerWatts = 195f, distanceIsAbsolute = false)
-        // Zero-watt idle instant packet should not wipe stroke watts card to 0
-        acc.onInstantV2(watts = 0f, handleMeters = 0.14f)
-        val snap = acc.snapshot(connected = true)
-        assertEquals(9.5f, snap.distanceMeters, 0.01f)
-        assertEquals(195f, snap.watts ?: 0f, 0.01f)
+        // Auto-calibrate idle handle baseline (e.g. 0.466m resting) -> 0.0 at Catch, ~1.0 at Finish
+        acc.onInstantV2(watts = 0f, handleMeters = 0.466f)
+        val idleSnap = acc.snapshot(connected = true)
+        assertEquals(9.5f, idleSnap.distanceMeters, 0.01f)
+        assertEquals(195f, idleSnap.watts ?: 0f, 0.01f)
+        assertEquals(0f, idleSnap.handlePositionNorm, 0.01f)
+
+        acc.onInstantV2(watts = 220f, handleMeters = 1.62f)
+        val finishSnap = acc.snapshot(connected = true)
+        assertEquals(StrokePhase.Drive, finishSnap.strokePhase)
+        assertTrue("Expected handle near Finish, got ${finishSnap.handlePositionNorm}", finishSnap.handlePositionNorm > 0.95f)
     }
 }

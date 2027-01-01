@@ -34,6 +34,10 @@ class AnimationSystemsTest {
         assertTrue(LowPolyMeshes.buildRowerUpperBody(cyan, ColorRgb(0.1f, 0.12f, 0.18f)).vertexCount > 0)
         assertTrue(LowPolyMeshes.buildOar(cyan, 1f).vertexCount > 0)
         assertTrue(LowPolyMeshes.buildOar(cyan, -1f).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildOarOutboard(cyan, 1f).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildOarOutboard(cyan, -1f).vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildOarInboard().vertexCount > 0)
+        assertTrue(LowPolyMeshes.buildArmSegment().vertexCount > 0)
         assertTrue(LowPolyMeshes.buildPineTree().vertexCount > 0)
         assertTrue(LowPolyMeshes.buildBoulderCluster(ColorRgb(0.5f, 0.55f, 0.6f)).vertexCount > 0)
     }

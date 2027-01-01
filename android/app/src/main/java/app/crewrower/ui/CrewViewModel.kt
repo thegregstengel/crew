@@ -103,7 +103,7 @@ class CrewViewModel(application: Application) : AndroidViewModel(application) {
 
     val sceneStateRef = AtomicReference(RiverSceneState())
     private var activeSpline: RiverSpline? = null
-    private var rowerHal: RowerHal = RowerHalFactory.create(viewModelScope, prefs.forceMockRower)
+    private var rowerHal: RowerHal = MockRowerHal(viewModelScope)
     private var telemetryJob: Job? = null
     private val ghostRecorder = GhostRecorder()
     private var sessionPeakWatts = 0f
@@ -128,6 +128,9 @@ class CrewViewModel(application: Application) : AndroidViewModel(application) {
                 activeSpline = RiverSpline(defaultPack)
             }
             refreshProfileAndBoard()
+            rowerHal = withContext(Dispatchers.IO) {
+                RowerHalFactory.create(viewModelScope, prefs.forceMockRower)
+            }
             startRowerHal()
         }
 

@@ -120,6 +120,7 @@ object ShaderLibrary {
         uniform float uTime;
         uniform float uFlowSpeed;
         uniform float uWaveHeight;
+        uniform vec3 uBoatPos;
         out vec3 vColor;
         out vec3 vWorldPos;
         out float vWave;
@@ -127,8 +128,9 @@ object ShaderLibrary {
         out float vRapids;
         void main() {
             float shoreDamp = 1.0 - clamp(aNormal.x * 0.55, 0.0, 0.55);
+            float boatDamp = smoothstep(0.9, 3.6, length(aPos.xz - uBoatPos.xz));
             float w = (sin(aPos.z * 0.28 + uTime * uFlowSpeed * 2.2 + aPos.x * 0.34) * uWaveHeight
-                    + cos(aPos.x * 0.58 - aPos.z * 0.19 - uTime * uFlowSpeed * 1.6) * (uWaveHeight * 0.52)) * shoreDamp;
+                    + cos(aPos.x * 0.58 - aPos.z * 0.19 - uTime * uFlowSpeed * 1.6) * (uWaveHeight * 0.52)) * shoreDamp * boatDamp;
             vec3 p = vec3(aPos.x, aPos.y + w, aPos.z);
             vWorldPos = p;
             vColor = aColor;
@@ -153,10 +155,33 @@ object ShaderLibrary {
         uniform float uFogDensity;
         uniform vec3 uCamPos;
         uniform vec3 uBoatPos;
+        uniform vec2 uBoatDir;
         uniform float uWakeStrength;
         uniform float uTime;
         out vec4 fragColor;
         void main() {
+            // Boat-local coordinates: +fwd toward bow, side >= 0 lateral distance
+            vec2 rel = vWorldPos.xz - uBoatPos.xz;
+            float fwd = dot(rel, uBoatDir);
+            float side = abs(rel.x * (-uBoatDir.y) + rel.y * uBoatDir.x);
+
+            // Cut out exact sleek racing-shell footprint so zero water ever clips into the cockpit
+            if (fwd > -2.85 && fwd < 4.82) {
+                float hullHalfW;
+                if (fwd < -1.95) {
+                    hullHalfW = mix(0.14, 0.30, (fwd + 2.85) / 0.90);
+                } else if (fwd < 0.0) {
+                    hullHalfW = mix(0.30, 0.44, (fwd + 1.95) / 1.95);
+                } else if (fwd < 2.0) {
+                    hullHalfW = mix(0.44, 0.36, fwd / 2.0);
+                } else {
+                    hullHalfW = mix(0.36, 0.01, (fwd - 2.0) / 2.82);
+                }
+                if (side < hullHalfW) {
+                    discard;
+                }
+            }
+
             // Faceted wave normal + subtle procedural cross-chop ripples
             vec3 dx = dFdx(vWorldPos);
             vec3 dy = dFdy(vWorldPos);
@@ -179,13 +204,12 @@ object ShaderLibrary {
             float spec = pow(max(dot(rippleN, halfVec), 0.0), 48.0) * 0.62;
             float glint = pow(max(dot(rippleN, halfVec), 0.0), 120.0) * 0.55;
 
-            // V-shaped boat wake & feathered stern trail
-            vec2 rel = vWorldPos.xz - uBoatPos.xz;
-            float behind = rel.y; // +Z is behind the boat
-            float vCone = abs(abs(rel.x) - max(0.0, behind + 3.6) * 0.26);
-            float wake = smoothstep(0.62, 0.06, vCone) * smoothstep(-4.4, -1.2, behind) * smoothstep(18.0, 1.0, behind);
-            float sternWash = smoothstep(0.75, 0.0, abs(rel.x)) * smoothstep(0.5, 2.4, behind) * smoothstep(11.0, 2.4, behind) * 0.45;
-            float wakeRipple = 0.55 + 0.45 * sin(behind * 3.6 - uTime * 8.0 + abs(rel.x) * 2.2);
+            // V-shaped boat wake & feathered stern trail aligned with boat heading
+            float behind = -fwd;
+            float vCone = abs(side - max(0.0, behind + 4.0) * 0.25);
+            float wake = smoothstep(0.62, 0.06, vCone) * smoothstep(-4.6, -1.2, behind) * smoothstep(18.0, 1.0, behind);
+            float sternWash = smoothstep(0.75, 0.0, side) * smoothstep(0.8, 2.8, behind) * smoothstep(11.0, 2.8, behind) * 0.45;
+            float wakeRipple = 0.55 + 0.45 * sin(behind * 3.6 - uTime * 8.0 + side * 2.2);
 
             // Animated shoreline lapping foam & whitewater rapids crests
             float shoreWave = 0.5 + 0.5 * sin(vWorldPos.z * 0.9 - uTime * 3.2);
