@@ -550,15 +550,15 @@ object LowPolyMeshes {
                 )
             }
         }
-        // Iconic wide twin cascades matching Regatta Cockpit concept art
-        addRibbon(-3.2f, 2.35f, 16.5f, -2.2f, 1.5f)
-        addRibbon( 3.1f, 2.55f, 17.8f, -2.0f, 1.6f)
-        addRibbon( 0.2f, 0.95f, 13.8f, -1.8f, 1.3f)
+        // Iconic unbroken twin cascades pouring cleanly down the front of the fjord cliff
+        addRibbon(-3.2f, 2.45f, 16.8f, 0.2f, 2.6f)
+        addRibbon( 3.1f, 2.65f, 18.0f, 0.4f, 2.8f)
+        addRibbon( 0.2f, 1.05f, 14.2f, 0.5f, 2.4f)
 
         // Billowing white mist clouds at the base splash pool
-        b.addFacetedEllipsoid(-3.0f, 1.4f, 2.0f, 4.2f, 1.9f, 2.8f, 3, 6, foam, bright, jitter = 0.14f, seed = 1.7f)
-        b.addFacetedEllipsoid( 3.1f, 1.5f, 2.1f, 4.4f, 2.0f, 2.9f, 3, 6, foam, bright, jitter = 0.14f, seed = 3.2f)
-        b.addFacetedEllipsoid( 0.1f, 0.9f, 2.8f, 5.4f, 1.3f, 2.6f, 3, 6, foam, color, jitter = 0.12f, seed = 4.9f)
+        b.addFacetedEllipsoid(-3.0f, 1.5f, 3.0f, 4.4f, 2.0f, 2.8f, 3, 6, foam, bright, jitter = 0.14f, seed = 1.7f)
+        b.addFacetedEllipsoid( 3.1f, 1.6f, 3.1f, 4.6f, 2.1f, 2.9f, 3, 6, foam, bright, jitter = 0.14f, seed = 3.2f)
+        b.addFacetedEllipsoid( 0.1f, 1.0f, 3.7f, 5.6f, 1.4f, 2.6f, 3, 6, foam, color, jitter = 0.12f, seed = 4.9f)
         return b.build()
     }
 

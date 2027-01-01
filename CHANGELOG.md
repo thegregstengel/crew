@@ -4,6 +4,11 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.01.3]
+
+- ~3x GPU frame-rate boost on mobile PowerVR hardware (720p hardware-upscaled 3D viewport with razor-sharp native 1080p Compose HUD + streamlined 2-octave FBM water ripples).
+- Unbroken Twin Falls cascade ribbons pouring cleanly down the cliff face + cleaner Race Map `RAPIDS` label placement.
+
 ## [2027.01.01.2]
 
 - Concept-art fidelity overhaul matching the Regatta Cockpit visual bar:

@@ -813,6 +813,8 @@ class RiverSurfaceView(
 ) : GLSurfaceView(context) {
     init {
         setEGLContextClientVersion(3)
+        // Render 3D scene at 720p hardware-upscaled while Compose HUD stays crisp native 1080p (~2.25x GPU boost!)
+        holder.setFixedSize(1280, 720)
         preserveEGLContextOnPause = true
         setRenderer(RiverGLRenderer(pack, spline, repository, stateRef, onGhostTagsProjected))
         renderMode = RENDERMODE_CONTINUOUSLY

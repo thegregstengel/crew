@@ -690,12 +690,12 @@ private fun RaceMapRail(
                     Text(
                         text = "RAPIDS",
                         color = CrewOrange,
-                        fontSize = 8.sp,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.offset {
                             IntOffset(
-                                x = (rx * wPx - 44f).coerceIn(2f, (wPx - 48f).coerceAtLeast(2f)).roundToInt(),
-                                y = (hPx - padY - ry * usableH - 6f).coerceIn(0f, (hPx - 14f).coerceAtLeast(0f)).roundToInt(),
+                                x = (rx * wPx - 58f).coerceIn(2f, (wPx - 48f).coerceAtLeast(2f)).roundToInt(),
+                                y = (hPx - padY - ry * usableH - 7f).coerceIn(0f, (hPx - 14f).coerceAtLeast(0f)).roundToInt(),
                             )
                         },
                     )
