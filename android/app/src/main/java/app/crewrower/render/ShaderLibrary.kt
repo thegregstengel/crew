@@ -165,17 +165,17 @@ object ShaderLibrary {
             float fwd = dot(rel, uBoatDir);
             float side = abs(rel.x * (-uBoatDir.y) + rel.y * uBoatDir.x);
 
-            // Cut out exact racing-shell footprint so zero water ever clips into the cockpit
-            if (fwd > -2.85 && fwd < 4.82) {
+            // Cut out exact narrow racing-shell footprint so water hugs white gunwales with zero cockpit clipping
+            if (fwd > -2.85 && fwd < 5.38) {
                 float hullHalfW;
-                if (fwd < -1.95) {
-                    hullHalfW = mix(0.14, 0.30, (fwd + 2.85) / 0.90);
-                } else if (fwd < 0.0) {
-                    hullHalfW = mix(0.30, 0.44, (fwd + 1.95) / 1.95);
-                } else if (fwd < 2.0) {
-                    hullHalfW = mix(0.44, 0.36, fwd / 2.0);
+                if (fwd < -1.75) {
+                    hullHalfW = mix(0.27, 0.33, (fwd + 2.85) / 1.10);
+                } else if (fwd < 0.65) {
+                    hullHalfW = mix(0.33, 0.35, (fwd + 1.75) / 2.40);
+                } else if (fwd < 2.80) {
+                    hullHalfW = mix(0.35, 0.23, (fwd - 0.65) / 2.15);
                 } else {
-                    hullHalfW = mix(0.36, 0.01, (fwd - 2.0) / 2.82);
+                    hullHalfW = mix(0.23, 0.01, (fwd - 2.80) / 2.58);
                 }
                 if (side < hullHalfW) {
                     discard;

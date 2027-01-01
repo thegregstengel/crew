@@ -276,7 +276,7 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         }
     }
 
-    /** Faceted low-poly ellipsoid for organic clouds, rower head, deltoids, and mist puffs. */
+    /** Faceted low-poly ellipsoid (or latitude band) for organic clouds, rower head, cap, deltoids & mist. */
     fun addFacetedEllipsoid(
         cx: Float, cy: Float, cz: Float,
         rx: Float, ry: Float, rz: Float,
@@ -286,9 +286,14 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         bottomColor: ColorRgb = topColor,
         jitter: Float = 0f,
         seed: Float = 0f,
+        phiMin: Float = (-0.5 * PI).toFloat(),
+        phiMax: Float = (0.5 * PI).toFloat(),
+        colorFn: ((phi: Float, theta: Float) -> ColorRgb)? = null,
     ) {
+        val southPole = phiMin <= (-0.495 * PI).toFloat()
+        val northPole = phiMax >= (0.495 * PI).toFloat()
         fun pt(lat: Int, lon: Int): FloatArray {
-            val phi = (-0.5 * PI + PI * lat.toDouble() / latSteps).toFloat()
+            val phi = phiMin + (phiMax - phiMin) * (lat.toFloat() / latSteps)
             val theta = (2.0 * PI * (lon % lonSteps).toDouble() / lonSteps).toFloat()
             val cPhi = cos(phi)
             val sPhi = sin(phi)
@@ -307,20 +312,23 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         }
 
         for (lat in 0 until latSteps) {
+            val phiMid = phiMin + (phiMax - phiMin) * ((lat + 0.5f) / latSteps)
             val t = ((lat + 0.5f) / latSteps).coerceIn(0f, 1f)
-            val col = ColorRgb(
+            val defaultCol = ColorRgb(
                 bottomColor.r + (topColor.r - bottomColor.r) * t,
                 bottomColor.g + (topColor.g - bottomColor.g) * t,
                 bottomColor.b + (topColor.b - bottomColor.b) * t,
             )
             for (lon in 0 until lonSteps) {
+                val thetaMid = (2.0 * PI * ((lon + 0.5) / lonSteps)).toFloat()
+                val col = colorFn?.invoke(phiMid, thetaMid) ?: defaultCol
                 val p00 = pt(lat, lon)
                 val p01 = pt(lat, lon + 1)
                 val p10 = pt(lat + 1, lon)
                 val p11 = pt(lat + 1, lon + 1)
-                if (lat == 0) {
+                if (lat == 0 && southPole) {
                     addTriangle(p00[0], p00[1], p00[2], p10[0], p10[1], p10[2], p11[0], p11[1], p11[2], col)
-                } else if (lat == latSteps - 1) {
+                } else if (lat == latSteps - 1 && northPole) {
                     addTriangle(p00[0], p00[1], p00[2], p10[0], p10[1], p10[2], p01[0], p01[1], p01[2], col)
                 } else {
                     addQuad(

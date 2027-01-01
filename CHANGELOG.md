@@ -4,6 +4,12 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.01.6]
+
+- Exact Regatta Cockpit character & racing-shell overhaul matched side-by-side against concept art:
+  - Crisp faceted low-poly hero rower with athletic proportions, sturdy neck, sculpted faceted deltoids & tucked 2-bone IK arms, exact racerback singlet graphics (bright turquoise yoke & curved outer flanks, ocean-teal center-back arch, flush dark-navy shoulder strap corners, crisp bold white `CREW` wordmark), dark-navy shorts & cyan-striped thighs, and fuller two-tone baseball cap with rear arch cutout & adjuster strap.
+  - Sleek narrow white racing shell with pointed bow framing the neck, bold cyan stern V-chevron peeking cleanly below the bottom dock, bold silver open-triangle truss wing riggers with low-profile oarlock gates, and 100% collinear carbon sculling oars with lime collars and gleaming white+teal spoon blades sitting completely inside the viewport above the dock.
+
 ## [2027.01.01.5]
 
 - Silky-smooth continuous forward motion on V2 ergometers: added 120 Hz hydrodynamic hull velocity/coasting integration between discrete stroke packets in `SessionAccumulator`, critically-damped per-frame visual glide phase-locking in `RiverGLRenderer`, and a blazing-fast zero-hash analytic 3-wave water fragment shader for higher GPU FPS.
