@@ -4,6 +4,14 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.02.3]
+
+- **Engine Level-Up — Google Filament PBR + Native Rigged glTF 2.0 (`.glb`) 3D Pipeline:**
+  - Replaced raw hand-rolled OpenGL ES 3.0 rendering in `RegattaCockpitScreen` with **Google Filament 1.82.0** (`FilamentRiverView`, `FilamentMaterials`, `FilamentMeshBridge`).
+  - Added **real-time cascaded directional sunlight & soft PCF shadows** (rower casts shadows into the white cockpit; mountains & pines cast shadows across the fjord), **procedural Alpine Skybox + IBL reflections**, **ACES Filmic tone mapping**, **FXAA anti-aliasing**, **subtle sunlit bloom**, and **atmospheric horizon fog**.
+  - Added native **glTF 2.0 skeletal rigged hero rower (`assets/models/hero_rower.glb`)** built on a CC0 stylized low-poly humanoid skeleton (31 bones, 1024×1024 embedded `CREW` singlet + shorts UV textures, Head-rigged baseball cap, and baked `RowingStroke` animation driven smoothly on the GPU by live handle position).
+  - Upgraded fjord water to a custom Filament PBR material with dual-layer scrolling normal-mapped ripples, skybox IBL reflections, exact teardrop hull cutout, and lacy wake/oar-blade splash foam.
+
 ## [2027.01.02.2]
 
 - Real-tablet 300% zoom character polish pass:

@@ -57,10 +57,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.crewrower.render.FilamentRiverView
 import app.crewrower.render.GhostRenderState
 import app.crewrower.render.ProjectedGhostTag
 import app.crewrower.render.RiverSceneState
-import app.crewrower.render.RiverSurfaceView
 import app.crewrower.rower.RowerTelemetry
 import app.crewrower.rower.SessionPhase
 import app.crewrower.rower.TelemetrySource
@@ -111,11 +111,11 @@ fun RegattaCockpitScreen(
     var showDragDialog by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // 1. Full-bleed OpenGL ES 3.0 3D scene
+        // 1. Full-bleed Google Filament PBR 3D scene (shadows, IBL, ACES, FXAA, bloom & rigged GLB hero!)
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                RiverSurfaceView(
+                FilamentRiverView(
                     context = ctx,
                     pack = pack,
                     spline = spline,
