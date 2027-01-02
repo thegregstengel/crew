@@ -4,7 +4,7 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
-## [2027.01.02.1]
+## [2027.01.02]
 
 - Dedicated hero rower character concept-art fidelity pass (300% zoom side-by-side matched):
   - **Sculpted proportions & directional key light:** Dedicated boat-heading-aligned upper-left-rear alpine key light illuminating the rower's left shoulder, neck & arm facets with warm bronze shading across the right side; compact athletic neck seamlessly overlapping the skull (zero neck gap) and sleeker V-tapered torso (`buildRowerTorsoTextured`).
