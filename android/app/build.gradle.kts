@@ -165,7 +165,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // Google Filament PBR 3D engine + glTF 2.0 rigged model loader + runtime material compiler
-    val filamentVersion = "1.82.0"
+    val filamentVersion = "1.56.0"
     implementation("com.google.android.filament:filament-android:$filamentVersion")
     implementation("com.google.android.filament:gltfio-android:$filamentVersion")
     implementation("com.google.android.filament:filament-utils-android:$filamentVersion")
