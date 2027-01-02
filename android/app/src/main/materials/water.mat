@@ -1,0 +1,110 @@
+material {
+    name : CrewFjordWaterPbr,
+    shadingModel : lit,
+    blending : opaque,
+    requires : [
+        color,
+        uv0
+    ],
+    parameters : [
+        {
+            type : float,
+            name : uTime
+        },
+        {
+            type : float,
+            name : uFlowSpeed
+        },
+        {
+            type : float3,
+            name : uBoatPos
+        },
+        {
+            type : float2,
+            name : uBoatDir
+        },
+        {
+            type : float,
+            name : uWakeStrength
+        },
+        {
+            type : float3,
+            name : uFoamColor
+        },
+        {
+            type : sampler2d,
+            name : normalTex
+        },
+        {
+            type : sampler2d,
+            name : foamTex
+        }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        float3 wp = getWorldPosition();
+        float2 uv1 = wp.xz * 0.14 + float2(materialParams.uTime * 0.025, materialParams.uTime * materialParams.uFlowSpeed * 0.095);
+        float2 uv2 = wp.xz * 0.27 + float2(-materialParams.uTime * 0.032, materialParams.uTime * materialParams.uFlowSpeed * 0.145);
+        float3 n1 = texture(materialParams_normalTex, uv1).xyz * 2.0 - 1.0;
+        float3 n2 = texture(materialParams_normalTex, uv2).xyz * 2.0 - 1.0;
+        material.normal = normalize(float3((n1.xy + n2.xy * 0.65) * 0.42, 1.0));
+
+        prepareMaterial(material);
+
+        // Exact teardrop hull cutout so zero water ever clips into the cockpit!
+        float2 rel = wp.xz - materialParams.uBoatPos.xz;
+        float2 fwd = normalize(materialParams.uBoatDir);
+        float2 rgt = float2(-fwd.y, fwd.x);
+        float along = dot(rel, fwd);
+        float across = dot(rel, rgt);
+        float hullBeam = 0.0;
+        if (along > -2.35 && along < 5.55) {
+            float bowT = clamp((5.55 - along) / 5.4, 0.0, 1.0);
+            float sternT = clamp((along + 2.35) / 2.6, 0.0, 1.0);
+            hullBeam = 0.43 * sqrt(min(bowT, sternT));
+        }
+        if (abs(across) < hullBeam) {
+            discard;
+        }
+
+        float4 vc = getColor();
+        float2 shoreRapids = getUV0();
+        float shore = clamp(shoreRapids.x, 0.0, 1.0);
+        float rapids = clamp(shoreRapids.y, 0.0, 1.0);
+
+        // Rich deep emerald-turquoise fjord body + darker alpine bank reflection shadow
+        float3 deepFjord = vc.rgb * float3(0.76, 0.92, 0.96);
+        float3 bankDark = float3(0.015, 0.065, 0.085);
+        float3 baseCol = mix(deepFjord, bankDark, smoothstep(0.38, 0.96, shore) * 0.62);
+
+        // Lacy heading-aligned V-wake, oar-blade splash rings & shoreline surf foam
+        float foamA = texture(materialParams_foamTex, wp.xz * 0.20 + float2(0.0, materialParams.uTime * 0.11)).r;
+        float foamB = texture(materialParams_foamTex, wp.xz * 0.42 - float2(materialParams.uTime * 0.05, 0.0)).r;
+        float lace = clamp(foamA * 0.65 + foamB * 0.50, 0.0, 1.0);
+
+        float behind = -along;
+        float vWake = 0.0;
+        if (behind > -0.35 && behind < 12.0) {
+            float spread = 0.36 + max(behind, 0.0) * 0.26;
+            float edge = exp(-pow((abs(across) - spread) / (0.28 + max(behind, 0.0) * 0.09), 2.0));
+            float fade = exp(-max(behind, 0.0) * 0.24) * smoothstep(-0.35, 0.25, behind);
+            vWake = edge * fade * materialParams.uWakeStrength * smoothstep(0.16, 0.68, lace);
+        }
+        float bowWash = exp(-pow((along - 3.6) / 1.5, 2.0)) * exp(-pow((abs(across) - 0.38) / 0.26, 2.0)) * materialParams.uWakeStrength * 0.45 * lace;
+        float oarL = length(float2(across + 1.56, along - 0.18));
+        float oarR = length(float2(across - 1.56, along - 0.18));
+        float oarSplash = (exp(-oarL * oarL * 2.2) + exp(-oarR * oarR * 2.2)) * (0.35 + 0.65 * materialParams.uWakeStrength) * smoothstep(0.10, 0.58, lace);
+        float shoreFoam = smoothstep(0.84, 0.99, shore) * smoothstep(0.24, 0.68, lace) * 0.55;
+        float rapidsFoam = rapids * smoothstep(0.22, 0.66, lace) * 0.72;
+
+        float foam = clamp(vWake * 0.90 + bowWash + oarSplash * 0.78 + shoreFoam + rapidsFoam, 0.0, 0.92);
+
+        material.baseColor = float4(mix(baseCol, materialParams.uFoamColor, foam), 1.0);
+        // Physical water IOR (1.33 -> reflectance 0.35) + crisp sunlit ripple sparkle without silver washout!
+        material.roughness = mix(0.20, 0.82, foam);
+        material.metallic = 0.0;
+        material.reflectance = mix(0.35, 0.20, foam);
+    }
+}

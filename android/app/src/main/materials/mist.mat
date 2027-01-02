@@ -1,0 +1,24 @@
+material {
+    name : CrewWaterfallMist,
+    shadingModel : unlit,
+    blending : transparent,
+    doubleSided : true,
+    requires : [
+        uv0
+    ],
+    parameters : [
+        {
+            type : sampler2d,
+            name : mistTex
+        }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float4 t = texture(materialParams_mistTex, getUV0());
+        float a = t.a * 0.88;
+        material.baseColor = float4(t.rgb * a, a);
+    }
+}

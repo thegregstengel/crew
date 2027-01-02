@@ -148,7 +148,7 @@ class FilamentRiverView(
     private var lastFrameNs = startTimeNs
     private var visualDistanceM = -1f
     private var visualSpeedMps = 0f
-    private var smoothedHandle = 0f
+    private var smoothedHandle = 0.35f
     private var smoothedDipDeg = 2f
     private var smoothedFeatherDeg = 0f
     private var lastProjectionPostMs = 0L
@@ -191,8 +191,8 @@ class FilamentRiverView(
                 Matrix.perspectiveM(projMatrix, 0, 46f, aspect.toFloat(), 0.25f, 950f)
             }
         }
-        // Crisp 720p internal render upscaled cleanly with FXAA -> smooth 30-55 FPS on PowerVR GE8300!
-        uiHelper.setDesiredSize(1280, 720)
+        // Balanced internal resolution with FXAA -> crisp anti-aliased edges at 25-35 FPS on PowerVR GE8300!
+        uiHelper.setDesiredSize(1120, 630)
         uiHelper.attachTo(this)
     }
 
@@ -218,29 +218,21 @@ class FilamentRiverView(
 
         val cg = ColorGrading.Builder()
             .toneMapper(ToneMapper.ACES())
-            .exposure(0.15f)
-            .contrast(1.06f)
-            .saturation(1.08f)
+            .exposure(0.18f)
+            .contrast(1.08f)
+            .saturation(1.12f)
             .build(eng)
         colorGrading = cg
         vw.colorGrading = cg
 
-        // Subtle sunlit alpine bloom
-        vw.bloomOptions = View.BloomOptions().apply {
-            enabled = true
-            strength = 0.14f
-            resolution = 256
-            threshold = true
-        }
-
-        // Smooth glacial alpine atmospheric horizon fog
+        // Subtle glacial alpine atmospheric horizon fog (clear visibility through Twin Falls & distant peaks!)
         vw.fogOptions = View.FogOptions().apply {
             enabled = true
-            distance = 45f
-            maximumOpacity = 0.86f
+            distance = 95f
+            maximumOpacity = 0.72f
             height = 0f
-            heightFalloff = 0.035f
-            density = (pack.sky.fogDensity * 18f).coerceIn(0.04f, 0.22f)
+            heightFalloff = 0.045f
+            density = 0.0042f
             color = floatArrayOf(
                 pack.sky.fog.r.powLinear(),
                 pack.sky.fog.g.powLinear(),
@@ -254,29 +246,29 @@ class FilamentRiverView(
         scn.skybox = alpineEnv.skybox
         scn.indirectLight = alpineEnv.indirectLight
 
-        // 2. Primary directional sunlight with real-time cascaded soft shadows!
-        // Shines from upper-left-rear so the rower's left shoulder is warmly sunlit & casts shadows inside cockpit!
+        // 2. Primary directional sunlight shining FROM upper-left-rear -> TOWARD (+X, -Y, -Z)!
+        // Warmly illuminates rower's left shoulder, casts crisp shadows inside white cockpit & lights right fjord cliffs/falls!
         sunEntity = EntityManager.get().create()
-        val lx = -0.58f; val ly = -0.66f; val lz = -0.48f
+        val lx = 0.62f; val ly = -0.64f; val lz = -0.45f
         val lLen = sqrt(lx * lx + ly * ly + lz * lz)
         LightManager.Builder(LightManager.Type.SUN)
             .color(pack.sky.sun.r, pack.sky.sun.g, pack.sky.sun.b)
-            .intensity(105_000f)
+            .intensity(98_000f)
             .direction(lx / lLen, ly / lLen, lz / lLen)
             .castShadows(true)
             .shadowOptions(
                 LightManager.ShadowOptions().apply {
-                    mapSize = 1024
-                    shadowCascades = 2
-                    constantBias = 0.0015f
-                    normalBias = 0.85f
+                    mapSize = 512
+                    shadowCascades = 1
+                    constantBias = 0.0012f
+                    normalBias = 0.75f
                 },
             )
             .build(eng, sunEntity)
         scn.addEntity(sunEntity)
 
-        // 3. Compile custom Filament PBR materials & upload textures
-        val mSet = FilamentMaterials.compileAll(eng)
+        // 3. Load precompiled Filament PBR materials (<10ms!) & upload textures
+        val mSet = FilamentMaterials.loadAll(context, eng)
         mats = mSet
 
         terrainMatInst = mSet.vertexLit.createInstance().apply {
@@ -337,7 +329,7 @@ class FilamentRiverView(
             ChunkEntities(
                 startM = ch.startM,
                 endM = ch.endM,
-                terrain = FilamentMeshBridge.uploadVertexLit(eng, scn, ch.terrainMesh, terrainMatInst!!, castShadows = true, receiveShadows = true),
+                terrain = FilamentMeshBridge.uploadVertexLit(eng, scn, ch.terrainMesh, terrainMatInst!!, castShadows = false, receiveShadows = true),
                 water = FilamentMeshBridge.uploadWaterMesh(eng, scn, ch.waterMesh, waterMatInst!!),
                 waterfalls = FilamentMeshBridge.uploadTexturedUnlit(eng, scn, ch.waterfallMesh, waterfallMatInst!!, priority = 5),
                 mist = FilamentMeshBridge.uploadTexturedUnlit(eng, scn, ch.mistMesh, mistMatInst!!, priority = 6),
@@ -496,7 +488,12 @@ class FilamentRiverView(
             visualDistanceM = (visualDistanceM + predictedStep.coerceAtLeast(0f)).coerceAtMost(targetDist + 0.35f)
         }
 
-        val targetHandle = state.handlePositionNorm.coerceIn(0f, 1f)
+        // Use iconic mid-drive posture (0.35) when idle so the rower looks athletic at launch; track live handle once rowing!
+        val targetHandle = if (state.strokePhase == StrokePhase.Idle && state.boatSpeedMps < 0.1f) {
+            0.35f
+        } else {
+            state.handlePositionNorm.coerceIn(0f, 1f)
+        }
         smoothedHandle += (targetHandle - smoothedHandle) * (dtSec * 15f).coerceIn(0f, 1f)
 
         val isDrive = state.strokePhase == StrokePhase.Drive

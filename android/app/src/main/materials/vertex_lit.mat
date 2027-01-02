@@ -1,0 +1,32 @@
+material {
+    name : CrewVertexLitPbr,
+    shadingModel : lit,
+    requires : [
+        color
+    ],
+    parameters : [
+        {
+            type : float,
+            name : roughnessVal
+        },
+        {
+            type : float,
+            name : metallicVal
+        },
+        {
+            type : float,
+            name : reflectanceVal
+        }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float4 c = getColor();
+        material.baseColor = float4(c.rgb, 1.0);
+        material.roughness = materialParams.roughnessVal;
+        material.metallic = materialParams.metallicVal;
+        material.reflectance = materialParams.reflectanceVal;
+    }
+}

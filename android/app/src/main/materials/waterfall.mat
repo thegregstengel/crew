@@ -1,0 +1,36 @@
+material {
+    name : CrewWaterfall,
+    shadingModel : unlit,
+    blending : transparent,
+    doubleSided : true,
+    requires : [
+        uv0
+    ],
+    parameters : [
+        {
+            type : float,
+            name : uTime
+        },
+        {
+            type : float,
+            name : uScrollSpeed
+        },
+        {
+            type : sampler2d,
+            name : cascadeTex
+        }
+    ]
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float2 uv = getUV0();
+        float4 c1 = texture(materialParams_cascadeTex, float2(uv.x, uv.y * 1.35 - materialParams.uTime * materialParams.uScrollSpeed));
+        float4 c2 = texture(materialParams_cascadeTex, float2(uv.x * 1.35 + 0.17, uv.y * 1.85 - materialParams.uTime * (materialParams.uScrollSpeed * 1.42)));
+        float3 col = mix(float3(0.84, 0.94, 1.0), float3(1.0, 1.0, 1.0), clamp(c1.a * 0.6 + c2.a * 0.5, 0.0, 1.0));
+        float lipFade = smoothstep(0.0, 0.06, uv.y) * smoothstep(1.0, 0.90, uv.y);
+        float alpha = clamp((c1.a * 0.90 + c2.a * 0.55) * (0.35 + 0.65 * lipFade), 0.0, 0.96);
+        material.baseColor = float4(col * alpha, alpha);
+    }
+}

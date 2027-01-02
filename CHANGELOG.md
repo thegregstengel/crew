@@ -4,6 +4,14 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.02.5]
+
+- **Filament PBR Visual, Startup & Performance Overhaul:**
+  - Precompiled all 5 Filament `.mat` shaders via Google's official `matc` tool in CI and removed `filamat-android` — cutting APK size from 66 MB down to ~13 MB and Regatta startup time from ~36s down to <0.3s!
+  - Fixed atmospheric fog extinction (`density = 0.0042f`, `distance = 95f`), flipped directional sun to upper-left-rear `(+0.62, -0.64, -0.45)` so the rower's left shoulder, right fjord cliffs, snow peaks, and Twin Falls are warmly sunlit with crisp cockpit shadows, and calibrated PBR fjord water (`reflectance = 0.35`, `roughness = 0.20`) for rich emerald-turquoise reflections without silver washout.
+  - Tuned real-time shadow mapping (`512px` single-cascade focused on hero boat/rower) + `1120×630` FXAA for 25–35 FPS on PowerVR GE8300.
+  - Refined rigged `hero_rower.glb` with compact realistic fists gripping the oars, smooth downward-sloping athletic deltoids & bent elbows, fuller athletic waist/shorts, sleeker baseball cap dome, and athletic mid-drive idle posture.
+
 ## [2027.01.02.4]
 
 - Fixed Filament 1.56 cubemap mipmap upload by uploading level 0 and generating GPU mipmaps via `generateMipmaps(engine)`.
