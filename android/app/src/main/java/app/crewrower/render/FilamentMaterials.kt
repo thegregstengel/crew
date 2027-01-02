@@ -44,12 +44,14 @@ object FilamentMaterials {
 
     data class AlpineEnvironment(
         val skyCubemap: Texture,
+        val iblCubemap: Texture,
         val skybox: Skybox,
         val indirectLight: IndirectLight,
     ) {
         fun destroy(engine: Engine) {
             engine.destroyIndirectLight(indirectLight)
             engine.destroySkybox(skybox)
+            engine.destroyTexture(iblCubemap)
             engine.destroyTexture(skyCubemap)
         }
     }
@@ -74,90 +76,104 @@ object FilamentMaterials {
     }
 
     /**
-     * Generates a crisp procedural alpine fjord cubemap (zenith azure -> glacial horizon mist ->
-     * warm upper-left sunlit scatter -> cool fjord water bounce below) with GPU-generated mipmaps
-     * for real PBR IBL reflections + Skybox!
+     * Generates BOTH:
+     * 1. Crisp luminous alpine Skybox cubemap (glacial azure zenith -> sunlit misty horizon)
+     * 2. Deep fjord-tuned IBL reflection cubemap (rich sky above + deep emerald-pine cliff reflection
+     *    band near the horizon so grazing PBR water stays vivid emerald-turquoise, zero silver washout!)
      */
     fun createAlpineSkyAndIbl(engine: Engine, pack: WaterwayPack): AlpineEnvironment {
         val baseSize = 64
         val levels = 7 // 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1 (GPU-generated via generateMipmaps!)
-        val tex = Texture.Builder()
-            .width(baseSize)
-            .height(baseSize)
-            .levels(levels)
-            .sampler(Texture.Sampler.SAMPLER_CUBEMAP)
-            .format(Texture.InternalFormat.RGBA8)
-            .build(engine)
 
-        val zR = pack.sky.zenith.r; val zG = pack.sky.zenith.g; val zB = pack.sky.zenith.b
-        val hR = pack.sky.horizon.r; val hG = pack.sky.horizon.g; val hB = pack.sky.horizon.b
-        val wR = pack.water.deep.r * 0.65f; val wG = pack.water.deep.g * 0.78f; val wB = pack.water.deep.b * 0.85f
-        val sunX = -0.58f; val sunY = 0.64f; val sunZ = 0.45f
+        fun buildCubemap(isIbl: Boolean): Texture {
+            val tex = Texture.Builder()
+                .width(baseSize)
+                .height(baseSize)
+                .levels(levels)
+                .sampler(Texture.Sampler.SAMPLER_CUBEMAP)
+                .format(Texture.InternalFormat.RGBA8)
+                .build(engine)
 
-        val size = baseSize
-        for (face in 0 until 6) {
-            val buf = ByteBuffer.allocateDirect(size * size * 4)
-            for (py in 0 until size) {
-                val v = 1f - 2f * ((py + 0.5f) / size)
-                for (px in 0 until size) {
-                    val u = 2f * ((px + 0.5f) / size) - 1f
-                    var dx: Float; var dy: Float; var dz: Float
-                    when (face) {
-                        0 -> { dx = 1f; dy = v; dz = -u }   // +X
-                        1 -> { dx = -1f; dy = v; dz = u }   // -X
-                        2 -> { dx = u; dy = 1f; dz = -v }   // +Y
-                        3 -> { dx = u; dy = -1f; dz = v }   // -Y
-                        4 -> { dx = u; dy = v; dz = 1f }    // +Z
-                        else -> { dx = -u; dy = v; dz = -1f } // -Z
+            val zR = pack.sky.zenith.r; val zG = pack.sky.zenith.g; val zB = pack.sky.zenith.b
+            val hR = pack.sky.horizon.r; val hG = pack.sky.horizon.g; val hB = pack.sky.horizon.b
+            val wR = pack.water.deep.r * 0.55f; val wG = pack.water.deep.g * 0.72f; val wB = pack.water.deep.b * 0.78f
+            val sunX = -0.58f; val sunY = 0.64f; val sunZ = 0.45f
+
+            val size = baseSize
+            for (face in 0 until 6) {
+                val buf = ByteBuffer.allocateDirect(size * size * 4)
+                for (py in 0 until size) {
+                    val v = 1f - 2f * ((py + 0.5f) / size)
+                    for (px in 0 until size) {
+                        val u = 2f * ((px + 0.5f) / size) - 1f
+                        var dx: Float; var dy: Float; var dz: Float
+                        when (face) {
+                            0 -> { dx = 1f; dy = v; dz = -u }
+                            1 -> { dx = -1f; dy = v; dz = u }
+                            2 -> { dx = u; dy = 1f; dz = -v }
+                            3 -> { dx = u; dy = -1f; dz = v }
+                            4 -> { dx = u; dy = v; dz = 1f }
+                            else -> { dx = -u; dy = v; dz = -1f }
+                        }
+                        val invL = 1f / sqrt(dx * dx + dy * dy + dz * dz)
+                        dx *= invL; dy *= invL; dz *= invL
+
+                        var r: Float; var g: Float; var b: Float
+                        if (dy >= 0f) {
+                            val t = dy.pow(0.68f)
+                            r = hR + (zR - hR) * t
+                            g = hG + (zG - hG) * t
+                            b = hB + (zB - hB) * t
+                            if (isIbl) {
+                                // Deep alpine cliff/pine silhouette reflection near horizon so grazing water is rich emerald-teal!
+                                val cliffBand = exp(-dy * 4.2f)
+                                r = r * (1f - cliffBand * 0.62f) + 0.08f * cliffBand
+                                g = g * (1f - cliffBand * 0.44f) + 0.24f * cliffBand
+                                b = b * (1f - cliffBand * 0.40f) + 0.26f * cliffBand
+                            } else {
+                                val mist = exp(-dy * 5.8f) * 0.36f
+                                r += (0.96f - r) * mist
+                                g += (0.98f - g) * mist
+                                b += (1.00f - b) * mist
+                            }
+                            val sDot = max(0f, dx * sunX + dy * sunY + dz * sunZ)
+                            val sunGlow = sDot.pow(8f) * (if (isIbl) 0.28f else 0.38f)
+                            r = (r + sunGlow * pack.sky.sun.r).coerceAtMost(1f)
+                            g = (g + sunGlow * pack.sky.sun.g).coerceAtMost(1f)
+                            b = (b + sunGlow * pack.sky.sun.b).coerceAtMost(1f)
+                        } else {
+                            val t = (-dy).pow(0.50f)
+                            val baseH = if (isIbl) 0.42f else 1.0f
+                            r = hR * baseH + (wR - hR * baseH) * t
+                            g = hG * baseH + (wG - hG * baseH) * t
+                            b = hB * baseH + (wB - hB * baseH) * t
+                        }
+                        buf.put((r.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
+                        buf.put((g.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
+                        buf.put((b.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
+                        buf.put(255.toByte())
                     }
-                    val invL = 1f / sqrt(dx * dx + dy * dy + dz * dz)
-                    dx *= invL; dy *= invL; dz *= invL
-
-                    var r: Float; var g: Float; var b: Float
-                    if (dy >= 0f) {
-                        val t = dy.pow(0.68f)
-                        r = hR + (zR - hR) * t
-                        g = hG + (zG - hG) * t
-                        b = hB + (zB - hB) * t
-                        // Soft luminous glacial mist at horizon
-                        val mist = exp(-dy * 5.8f) * 0.36f
-                        r += (0.96f - r) * mist
-                        g += (0.98f - g) * mist
-                        b += (1.00f - b) * mist
-                        // Warm upper-left sun atmospheric glow
-                        val sDot = max(0f, dx * sunX + dy * sunY + dz * sunZ)
-                        val sunGlow = sDot.pow(8f) * 0.38f
-                        r = (r + sunGlow * pack.sky.sun.r).coerceAtMost(1f)
-                        g = (g + sunGlow * pack.sky.sun.g).coerceAtMost(1f)
-                        b = (b + sunGlow * pack.sky.sun.b).coerceAtMost(1f)
-                    } else {
-                        val t = (-dy).pow(0.50f)
-                        r = hR + (wR - hR) * t
-                        g = hG + (wG - hG) * t
-                        b = hB + (wB - hB) * t
-                    }
-                    // Convert sRGB -> linear since RGBA8 cubemap is sampled linearly by Filament PBR
-                    buf.put((r.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
-                    buf.put((g.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
-                    buf.put((b.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
-                    buf.put(255.toByte())
                 }
+                buf.flip()
+                tex.setImage(
+                    engine,
+                    0,
+                    0, 0, face,
+                    size, size, 1,
+                    Texture.PixelBufferDescriptor(buf, Texture.Format.RGBA, Texture.Type.UBYTE),
+                )
             }
-            buf.flip()
-            tex.setImage(
-                engine,
-                0,
-                0, 0, face,
-                size, size, 1,
-                Texture.PixelBufferDescriptor(buf, Texture.Format.RGBA, Texture.Type.UBYTE),
-            )
+            tex.generateMipmaps(engine)
+            return tex
         }
-        tex.generateMipmaps(engine)
+
+        val skyTex = buildCubemap(isIbl = false)
+        val iblTex = buildCubemap(isIbl = true)
 
         // Balanced 3-band alpine skylight spherical harmonics (cool glacial shadows, crisp sunlit contrast!)
         val sh = floatArrayOf(
-            0.52f, 0.62f, 0.72f,   // L00 ambient sky fill
-            0.18f, 0.24f, 0.32f,   // L1-1 vertical sky gradient
+            0.54f, 0.64f, 0.74f,
+            0.18f, 0.24f, 0.32f,
             -0.04f, -0.04f, -0.05f,
             -0.12f, -0.10f, -0.08f,
             0.00f, 0.00f, 0.00f,
@@ -169,16 +185,16 @@ object FilamentMaterials {
 
         val indirectLight = IndirectLight.Builder()
             .irradiance(3, sh)
-            .reflections(tex)
-            .intensity(18_000f)
+            .reflections(iblTex)
+            .intensity(14_500f)
             .build(engine)
 
         val skybox = Skybox.Builder()
-            .environment(tex)
-            .intensity(24_000f)
+            .environment(skyTex)
+            .intensity(25_000f)
             .build(engine)
 
-        return AlpineEnvironment(tex, skybox, indirectLight)
+        return AlpineEnvironment(skyTex, iblTex, skybox, indirectLight)
     }
 
     fun load2dTexture(

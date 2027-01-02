@@ -181,7 +181,7 @@ object FilamentMeshBridge {
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, vb, ib, 0, vCount)
             .material(0, material)
             .castShadows(false)
-            .receiveShadows(true)
+            .receiveShadows(false)
             .culling(true)
             .build(engine, entity)
 
