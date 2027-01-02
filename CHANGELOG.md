@@ -4,6 +4,10 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.02.4]
+
+- Fixed Filament 1.56 cubemap mipmap upload by uploading level 0 and generating GPU mipmaps via `generateMipmaps(engine)`.
+
 ## [2027.01.02.3]
 
 - **Engine Level-Up — Google Filament PBR + Native Rigged glTF 2.0 (`.glb`) 3D Pipeline:**

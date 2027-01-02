@@ -289,13 +289,13 @@ object FilamentMaterials {
      */
     fun createAlpineSkyAndIbl(engine: Engine, pack: WaterwayPack): AlpineEnvironment {
         val baseSize = 64
-        val levels = 7 // 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1
+        val levels = 7 // 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1 (GPU-generated via generateMipmaps!)
         val tex = Texture.Builder()
             .width(baseSize)
             .height(baseSize)
             .levels(levels)
             .sampler(Texture.Sampler.SAMPLER_CUBEMAP)
-            .format(Texture.InternalFormat.SRGB8_A8)
+            .format(Texture.InternalFormat.RGBA8)
             .build(engine)
 
         val zR = pack.sky.zenith.r; val zG = pack.sky.zenith.g; val zB = pack.sky.zenith.b
@@ -303,76 +303,67 @@ object FilamentMaterials {
         val wR = pack.water.deep.r * 0.75f; val wG = pack.water.deep.g * 0.85f; val wB = pack.water.deep.b * 0.92f
         val sunX = -0.52f; val sunY = 0.62f; val sunZ = -0.58f
 
-        for (level in 0 until levels) {
-            val size = max(1, baseSize shr level)
-            val blur = level.toFloat() / (levels - 1).toFloat()
-            for (face in 0 until 6) {
-                val buf = ByteBuffer.allocateDirect(size * size * 4)
-                for (py in 0 until size) {
-                    val v = 1f - 2f * ((py + 0.5f) / size)
-                    for (px in 0 until size) {
-                        val u = 2f * ((px + 0.5f) / size) - 1f
-                        var dx: Float; var dy: Float; var dz: Float
-                        when (face) {
-                            0 -> { dx = 1f; dy = v; dz = -u }   // +X
-                            1 -> { dx = -1f; dy = v; dz = u }   // -X
-                            2 -> { dx = u; dy = 1f; dz = -v }   // +Y
-                            3 -> { dx = u; dy = -1f; dz = v }   // -Y
-                            4 -> { dx = u; dy = v; dz = 1f }    // +Z
-                            else -> { dx = -u; dy = v; dz = -1f } // -Z
-                        }
-                        val invL = 1f / sqrt(dx * dx + dy * dy + dz * dz)
-                        dx *= invL; dy *= invL; dz *= invL
-
-                        var r: Float; var g: Float; var b: Float
-                        if (dy >= 0f) {
-                            val t = dy.pow(0.65f)
-                            r = hR + (zR - hR) * t
-                            g = hG + (zG - hG) * t
-                            b = hB + (zB - hB) * t
-                            // Soft glacial horizon mist band
-                            val mist = exp(-dy * 5.2f) * (0.42f * (1f - blur * 0.4f))
-                            r += (0.98f - r) * mist
-                            g += (0.99f - g) * mist
-                            b += (1.00f - b) * mist
-                            // Warm alpine sun atmospheric scatter
-                            val sDot = max(0f, dx * sunX + dy * sunY + dz * sunZ)
-                            val sunGlow = sDot.pow(8f - blur * 5f) * (0.48f - blur * 0.2f)
-                            r = (r + sunGlow * pack.sky.sun.r).coerceAtMost(1f)
-                            g = (g + sunGlow * pack.sky.sun.g).coerceAtMost(1f)
-                            b = (b + sunGlow * pack.sky.sun.b).coerceAtMost(1f)
-                        } else {
-                            val t = (-dy).pow(0.55f)
-                            r = hR + (wR - hR) * t
-                            g = hG + (wG - hG) * t
-                            b = hB + (wB - hB) * t
-                        }
-                        // Softly average toward sky fill on higher mip levels for smooth IBL
-                        if (blur > 0.05f) {
-                            val avgR = (hR + zR) * 0.52f
-                            val avgG = (hG + zG) * 0.52f
-                            val avgB = (hB + zB) * 0.52f
-                            val bt = blur * 0.55f
-                            r += (avgR - r) * bt
-                            g += (avgG - g) * bt
-                            b += (avgB - b) * bt
-                        }
-                        buf.put((r.coerceIn(0f, 1f) * 255f).toInt().toByte())
-                        buf.put((g.coerceIn(0f, 1f) * 255f).toInt().toByte())
-                        buf.put((b.coerceIn(0f, 1f) * 255f).toInt().toByte())
-                        buf.put(255.toByte())
+        // Upload mip level 0 for all 6 cubemap faces and let the GPU generate mip levels 1..6 cleanly
+        // (avoids Filament 1.56 JNI nSetImage3D height >> level bug on mip > 0!).
+        val size = baseSize
+        for (face in 0 until 6) {
+            val buf = ByteBuffer.allocateDirect(size * size * 4)
+            for (py in 0 until size) {
+                val v = 1f - 2f * ((py + 0.5f) / size)
+                for (px in 0 until size) {
+                    val u = 2f * ((px + 0.5f) / size) - 1f
+                    var dx: Float; var dy: Float; var dz: Float
+                    when (face) {
+                        0 -> { dx = 1f; dy = v; dz = -u }   // +X
+                        1 -> { dx = -1f; dy = v; dz = u }   // -X
+                        2 -> { dx = u; dy = 1f; dz = -v }   // +Y
+                        3 -> { dx = u; dy = -1f; dz = v }   // -Y
+                        4 -> { dx = u; dy = v; dz = 1f }    // +Z
+                        else -> { dx = -u; dy = v; dz = -1f } // -Z
                     }
+                    val invL = 1f / sqrt(dx * dx + dy * dy + dz * dz)
+                    dx *= invL; dy *= invL; dz *= invL
+
+                    var r: Float; var g: Float; var b: Float
+                    if (dy >= 0f) {
+                        val t = dy.pow(0.65f)
+                        r = hR + (zR - hR) * t
+                        g = hG + (zG - hG) * t
+                        b = hB + (zB - hB) * t
+                        // Soft glacial horizon mist band
+                        val mist = exp(-dy * 5.2f) * 0.42f
+                        r += (0.98f - r) * mist
+                        g += (0.99f - g) * mist
+                        b += (1.00f - b) * mist
+                        // Warm alpine sun atmospheric scatter
+                        val sDot = max(0f, dx * sunX + dy * sunY + dz * sunZ)
+                        val sunGlow = sDot.pow(8f) * 0.48f
+                        r = (r + sunGlow * pack.sky.sun.r).coerceAtMost(1f)
+                        g = (g + sunGlow * pack.sky.sun.g).coerceAtMost(1f)
+                        b = (b + sunGlow * pack.sky.sun.b).coerceAtMost(1f)
+                    } else {
+                        val t = (-dy).pow(0.55f)
+                        r = hR + (wR - hR) * t
+                        g = hG + (wG - hG) * t
+                        b = hB + (wB - hB) * t
+                    }
+                    // Convert sRGB -> linear since RGBA8 cubemap is sampled linearly by Filament PBR
+                    buf.put((r.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
+                    buf.put((g.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
+                    buf.put((b.coerceIn(0f, 1f).pow(2.2f) * 255f).toInt().toByte())
+                    buf.put(255.toByte())
                 }
-                buf.flip()
-                tex.setImage(
-                    engine,
-                    level,
-                    0, 0, face,
-                    size, size, 1,
-                    Texture.PixelBufferDescriptor(buf, Texture.Format.RGBA, Texture.Type.UBYTE),
-                )
             }
+            buf.flip()
+            tex.setImage(
+                engine,
+                0,
+                0, 0, face,
+                size, size, 1,
+                Texture.PixelBufferDescriptor(buf, Texture.Format.RGBA, Texture.Type.UBYTE),
+            )
         }
+        tex.generateMipmaps(engine)
 
         // Clean 3-band alpine skylight spherical harmonics (luminous sky dome + cool fjord bounce!)
         val sh = floatArrayOf(
