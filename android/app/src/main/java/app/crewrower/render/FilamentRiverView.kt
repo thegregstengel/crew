@@ -174,7 +174,7 @@ class FilamentRiverView(
                 swapChain = eng.createSwapChain(surface)
             }
 
-            override fun onDetachedFromWindow() {
+            override fun onDetachedFromSurface() {
                 val eng = engine ?: return
                 swapChain?.let {
                     eng.destroySwapChain(it)
@@ -214,10 +214,10 @@ class FilamentRiverView(
         vw.isPostProcessingEnabled = true
         vw.antiAliasing = View.AntiAliasing.FXAA
         vw.dithering = View.Dithering.TEMPORAL
-        vw.shadowType = View.ShadowType.PCF
+        vw.isShadowingEnabled = true
 
         val cg = ColorGrading.Builder()
-            .toneMapper(ToneMapper.Aces())
+            .toneMapper(ToneMapper.ACES())
             .exposure(0.15f)
             .contrast(1.06f)
             .saturation(1.08f)
