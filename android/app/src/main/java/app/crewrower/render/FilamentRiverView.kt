@@ -214,7 +214,7 @@ class FilamentRiverView(
         vw.isPostProcessingEnabled = true
         vw.antiAliasing = View.AntiAliasing.FXAA
         vw.dithering = View.Dithering.TEMPORAL
-        vw.isShadowingEnabled = true
+        vw.setShadowingEnabled(true)
 
         val cg = ColorGrading.Builder()
             .toneMapper(ToneMapper.ACES())
