@@ -37,9 +37,11 @@ jobs:
         run: |
           mkdir -p /tmp/filament android/app/src/main/assets/materials
           curl -fsSL https://github.com/google/filament/releases/download/v1.56.0/filament-v1.56.0-linux.tgz | tar -xz -C /tmp/filament
+          MATC=$(find /tmp/filament -name matc -type f | head -n 1)
+          chmod +x "$MATC"
           for mat in android/app/src/main/materials/*.mat; do
             base=$(basename "$mat" .mat)
-            /tmp/filament/bin/matc -p mobile -a opengl -o "android/app/src/main/assets/materials/${base}.filamat" "$mat"
+            "$MATC" -p mobile -a opengl -o "android/app/src/main/assets/materials/${base}.filamat" "$mat"
           done
           ls -lh android/app/src/main/assets/materials/
 
