@@ -4,6 +4,14 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.02.1]
+
+- Dedicated hero rower character concept-art fidelity pass (300% zoom side-by-side matched):
+  - **Sculpted proportions & directional key light:** Dedicated boat-heading-aligned upper-left-rear alpine key light illuminating the rower's left shoulder, neck & arm facets with warm bronze shading across the right side; compact athletic neck seamlessly overlapping the skull (zero neck gap) and sleeker V-tapered torso (`buildRowerTorsoTextured`).
+  - **Athletic bent arms & rounded deltoids:** Upgraded zero-GC `DynamicGpuMesh` arm chain to 7 stations × 8 sides (`phase = 0.5f`) with smoothly sloped rounded deltoids and perspective-calibrated oar-level bent elbows across Catch, Drive, and Finish.
+  - **Exact racerback singlet & typography (`rower_torso_uv.png`):** Horizontally pre-compensated bold off-white `CREW` centered cleanly between compact dark-navy shoulder strap triangles, crisp turquoise yoke & chevron wings, wide hexagonal ocean-teal center panel, and subtle cool slate-ice tapering lower flank wedges.
+  - **Exact cap, hair & seated shorts:** Sleeker slate-charcoal faceted cap crown, deep navy rear dome, slim cyan temple bands above warm tucked ears, center-back-only dark hair arch cutout above a slim navy adjuster strap, and compact seated dark-navy shorts with curved outer cyan thigh stripes & neat tanned knee wedges.
+
 ## [2027.01.01.9]
 
 - Final concept-art visual polish pass:

@@ -327,6 +327,7 @@ class MeshBuilder(initialCapacity: Int = 1024) {
         colors: Array<ColorRgb>,
         capStart: Boolean = true,
         capEnd: Boolean = true,
+        phase: Float = 0f,
     ) {
         val nPts = pts.size
         if (nPts < 2) return
@@ -383,7 +384,7 @@ class MeshBuilder(initialCapacity: Int = 1024) {
             val r = radii[idx]
             val px = pts[idx][0]; val py = pts[idx][1]; val pz = pts[idx][2]
             for (k in 0 until sides) {
-                val ang = k * step
+                val ang = (k + phase) * step
                 val ca = cos(ang) * r
                 val sa = sin(ang) * r
                 rings[idx][k][0] = px + ux * ca + vx * sa

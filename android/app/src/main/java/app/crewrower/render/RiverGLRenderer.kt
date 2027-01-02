@@ -169,13 +169,14 @@ class RiverGLRenderer(
     private var lastVisualSignature = ""
 
     private val particles = SplashParticleSystem(150)
-    private val armBuilder = MeshBuilder(12288)
-    private val dynamicArmsMesh = DynamicGpuMesh(12288)
-    private val armSkin = ColorRgb(0.87f, 0.65f, 0.49f)
-    private val armSkinWarm = ColorRgb(0.79f, 0.57f, 0.42f)
-    private val armRadii = floatArrayOf(0.068f, 0.086f, 0.076f, 0.062f, 0.050f, 0.039f)
-    private val armColors = arrayOf(armSkin, armSkin, armSkin, armSkinWarm, armSkinWarm)
-    private val armPts = Array(6) { FloatArray(3) }
+    private val armBuilder = MeshBuilder(16384)
+    private val dynamicArmsMesh = DynamicGpuMesh(16384)
+    private val armSkin = ColorRgb(0.83f, 0.58f, 0.42f)
+    private val armSkinMid = ColorRgb(0.77f, 0.52f, 0.37f)
+    private val armSkinWarm = ColorRgb(0.71f, 0.47f, 0.33f)
+    private val armRadii = floatArrayOf(0.056f, 0.072f, 0.074f, 0.064f, 0.052f, 0.044f, 0.036f)
+    private val armColors = arrayOf(armSkin, armSkin, armSkin, armSkinMid, armSkinMid, armSkinWarm)
+    private val armPts = Array(7) { FloatArray(3) }
 
     private val projMatrix = FloatArray(16)
     private val viewMatrix = FloatArray(16)
@@ -591,8 +592,16 @@ class RiverGLRenderer(
         drawLowPolyMesh(boatHullMesh)
 
         // 2. Seated rower legs & athletic leaning torso matching Regatta Cockpit exact silhouette
+        // Upper-left-rear alpine key light rotated with boat heading so rower's left shoulder is
+        // warmly sunlit & right shoulder richly sculpted just like the concept art!
+        val cosH = cos(headingRad); val sinH = sin(headingRad)
+        val heroLx = -0.6776f * cosH - 0.3986f * sinH
+        val heroLy = 0.6178f
+        val heroLz = -0.6776f * sinH + 0.3986f * cosH
+        GLES30.glUniform3f(lpLightDirLoc, heroLx, heroLy, heroLz)
+
         val seatSlideZ = 0.14f + smoothedHandle * 0.12f
-        val hipY = 0.29f
+        val hipY = 0.258f
         val torsoPitchDeg = -5f + smoothedHandle * 11f
         val pitchRad = Math.toRadians(torsoPitchDeg.toDouble()).toFloat()
         val cosP = cos(pitchRad)
@@ -612,7 +621,7 @@ class RiverGLRenderer(
             GLES30.glUniformMatrix4fv(tmModelLoc, 1, false, modelMatrix, 0)
             GLES30.glUniformMatrix4fv(tmMvpLoc, 1, false, mvpMatrix, 0)
             GLES30.glUniform3f(tmTintLoc, 1f, 1f, 1f)
-            GLES30.glUniform3f(tmLightDirLoc, -0.36f, 0.80f, -0.48f)
+            GLES30.glUniform3f(tmLightDirLoc, heroLx, heroLy, heroLz)
             GLES30.glUniform3f(tmSunColorLoc, pack.sky.sun.r, pack.sky.sun.g, pack.sky.sun.b)
             GLES30.glUniform3f(tmFogColorLoc, pack.sky.fog.r, pack.sky.fog.g, pack.sky.fog.b)
             GLES30.glUniform1f(tmFogDensityLoc, pack.sky.fogDensity)
@@ -621,15 +630,16 @@ class RiverGLRenderer(
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rowerTorsoTex)
             GLES30.glUniform1i(tmAlbedoLoc, 0)
             rowerTorsoTexMesh?.draw()
-            // Restore lowPolyProg for head/cap, dynamic arms & oars
+            // Restore lowPolyProg for head/cap & dynamic arms (keeping hero directional light!)
             GLES30.glUseProgram(lowPolyProg)
             bindCommonLighting(camX, camY, camZ)
+            GLES30.glUniform3f(lpLightDirLoc, heroLx, heroLy, heroLz)
             drawLowPolyMesh(rowerHeadCapMesh)
         } else {
             drawLowPolyMesh(rowerBodyMesh)
         }
 
-        // 3. Complete 100% collinear sculling oars + seamless 6-station faceted anatomical IK arms (zero seams!)
+        // 3. Complete 100% collinear sculling oars + seamless 7-station faceted anatomical IK arms (zero seams!)
         val sweepDeg = 10f - smoothedHandle * 28f
         val sweepRad = Math.toRadians(sweepDeg.toDouble()).toFloat()
         val dipRad = Math.toRadians(smoothedDipDeg.toDouble()).toFloat()
@@ -654,47 +664,56 @@ class RiverGLRenderer(
             val handY = pinY + gy1
             val handZ = pinZ - gx1 * sSw
 
-            // Seamless 6-station chain: inner trap -> rounded deltoid -> mid-bicep -> tucked elbow -> forearm -> hand!
-            val trapX = 0.160f * side
-            val trapY = hipY + (0.542f * cosP - (-0.010f) * sinP)
-            val trapZ = seatSlideZ + (0.542f * sinP + (-0.010f) * cosP)
+            // Seamless 7-station rounded athletic arm: inner trap -> deltoid hi -> deltoid lo -> tricep -> oar-level elbow -> forearm -> hand!
+            val shInX = 0.145f * side
+            val shInY = hipY + (0.556f * cosP - (-0.010f) * sinP)
+            val shInZ = seatSlideZ + (0.556f * sinP + (-0.010f) * cosP)
 
-            val deltX = 0.240f * side
-            val deltY = hipY + (0.488f * cosP - (-0.008f) * sinP)
-            val deltZ = seatSlideZ + (0.488f * sinP + (-0.008f) * cosP)
+            val deltHiX = 0.214f * side
+            val deltHiY = hipY + (0.530f * cosP - (-0.014f) * sinP)
+            val deltHiZ = seatSlideZ + (0.530f * sinP + (-0.014f) * cosP)
 
-            val elbowX = deltX + side * (0.114f + smoothedHandle * 0.04f)
-            val elbowY = deltY - 0.140f - smoothedHandle * 0.01f
-            val elbowZ = (deltZ + handZ) * 0.5f + 0.07f + smoothedHandle * 0.05f
+            val deltLoX = 0.278f * side
+            val deltLoY = hipY + (0.474f * cosP - (-0.028f) * sinP)
+            val deltLoZ = seatSlideZ + (0.474f * sinP + (-0.028f) * cosP)
 
-            val bicepX = (deltX + elbowX) * 0.5f + side * 0.010f
-            val bicepY = (deltY + elbowY) * 0.5f + 0.006f
-            val bicepZ = (deltZ + elbowZ) * 0.5f
+            val elbowX = deltLoX + side * (0.072f + smoothedHandle * 0.026f)
+            val elbowY = handY - 0.004f - smoothedHandle * 0.012f
+            val elbowZ = handZ + 0.075f + smoothedHandle * 0.045f
+
+            val tricepX = (deltLoX + elbowX) * 0.5f + side * 0.014f
+            val tricepY = (deltLoY + elbowY) * 0.5f + 0.014f
+            val tricepZ = (deltLoZ + elbowZ) * 0.5f + 0.012f
 
             val foreX = elbowX * 0.48f + handX * 0.52f
             val foreY = elbowY * 0.48f + handY * 0.52f
             val foreZ = elbowZ * 0.48f + handZ * 0.52f
 
-            armPts[0][0] = trapX;  armPts[0][1] = trapY;  armPts[0][2] = trapZ
-            armPts[1][0] = deltX;  armPts[1][1] = deltY;  armPts[1][2] = deltZ
-            armPts[2][0] = bicepX; armPts[2][1] = bicepY; armPts[2][2] = bicepZ
-            armPts[3][0] = elbowX; armPts[3][1] = elbowY; armPts[3][2] = elbowZ
-            armPts[4][0] = foreX;  armPts[4][1] = foreY;  armPts[4][2] = foreZ
-            armPts[5][0] = handX;  armPts[5][1] = handY;  armPts[5][2] = handZ
-            armBuilder.addFacetedChain(armPts, armRadii, sides = 7, colors = armColors)
-
-            System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
-            Matrix.translateM(modelMatrix, 0, pinX, pinY, pinZ)
-            Matrix.rotateM(modelMatrix, 0, sweepDeg * side, 0f, 1f, 0f)
-            Matrix.rotateM(modelMatrix, 0, smoothedDipDeg * side, 0f, 0f, 1f)
-            Matrix.rotateM(modelMatrix, 0, smoothedFeatherDeg, 1f, 0f, 0f)
-            drawLowPolyMesh(if (side > 0f) rightOarMesh else leftOarMesh)
+            armPts[0][0] = shInX;   armPts[0][1] = shInY;   armPts[0][2] = shInZ
+            armPts[1][0] = deltHiX; armPts[1][1] = deltHiY; armPts[1][2] = deltHiZ
+            armPts[2][0] = deltLoX; armPts[2][1] = deltLoY; armPts[2][2] = deltLoZ
+            armPts[3][0] = tricepX; armPts[3][1] = tricepY; armPts[3][2] = tricepZ
+            armPts[4][0] = elbowX;  armPts[4][1] = elbowY;  armPts[4][2] = elbowZ
+            armPts[5][0] = foreX;   armPts[5][1] = foreY;   armPts[5][2] = foreZ
+            armPts[6][0] = handX;   armPts[6][1] = handY;   armPts[6][2] = handZ
+            armBuilder.addFacetedChain(armPts, armRadii, sides = 8, colors = armColors, phase = 0.5f)
         }
         System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         GLES30.glUniformMatrix4fv(lpModelLoc, 1, false, modelMatrix, 0)
         GLES30.glUniformMatrix4fv(lpMvpLoc, 1, false, mvpMatrix, 0)
         dynamicArmsMesh.updateAndDraw(armBuilder)
+
+        // Restore world light for collinear sculling oars
+        bindCommonLighting(camX, camY, camZ)
+        for (side in listOf(-1f, 1f)) {
+            System.arraycopy(boatBaseMatrix, 0, modelMatrix, 0, 16)
+            Matrix.translateM(modelMatrix, 0, 0.88f * side, 0.50f, -0.22f)
+            Matrix.rotateM(modelMatrix, 0, sweepDeg * side, 0f, 1f, 0f)
+            Matrix.rotateM(modelMatrix, 0, smoothedDipDeg * side, 0f, 0f, 1f)
+            Matrix.rotateM(modelMatrix, 0, smoothedFeatherDeg, 1f, 0f, 0f)
+            drawLowPolyMesh(if (side > 0f) rightOarMesh else leftOarMesh)
+        }
     }
 
     /** Draws a unit-length (+Z 0..1) mesh stretched cleanly from (x0,y0,z0) to (x1,y1,z1) in boat space. */

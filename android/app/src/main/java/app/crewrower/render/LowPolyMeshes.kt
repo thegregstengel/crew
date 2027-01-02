@@ -3,6 +3,7 @@ package app.crewrower.render
 import app.crewrower.waterway.ColorRgb
 import app.crewrower.waterway.LandmarkType
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -208,48 +209,70 @@ object LowPolyMeshes {
     }
 
     /**
-     * Crisp faceted low-poly seated rowing shorts, bent muscular thighs with cyan athletic
-     * side-stripes, tanned knees & shins tucked cleanly inside the narrow white cockpit.
+     * Compact seated dark-navy rowing shorts thighs, curved outer cyan racing stripes,
+     * and tanned athletic knees & shins tucked cleanly inside the narrow white cockpit.
      */
     fun buildRowerLegs(jerseyColor: ColorRgb): MeshData {
-        val b = MeshBuilder(768)
-        val shorts = ColorRgb(0.13f, 0.20f, 0.31f)
-        val skin = ColorRgb(0.87f, 0.65f, 0.49f)
-        val skinWarm = ColorRgb(0.79f, 0.57f, 0.42f)
+        val b = MeshBuilder(1024)
+        val shorts = ColorRgb(0.12f, 0.19f, 0.29f)
+        val skin = ColorRgb(0.83f, 0.58f, 0.42f)
+        val skinMid = ColorRgb(0.77f, 0.52f, 0.37f)
         val sideStripe = ColorRgb(
-            (jerseyColor.r * 1.45f + 0.08f).coerceAtMost(0.95f),
-            (jerseyColor.g * 1.45f + 0.08f).coerceAtMost(0.96f),
-            (jerseyColor.b * 1.18f + 0.06f).coerceAtMost(1.0f),
+            (jerseyColor.r * 1.32f).coerceIn(0.12f, 0.95f),
+            (jerseyColor.g * 1.32f).coerceIn(0.20f, 0.95f),
+            (jerseyColor.b * 1.02f).coerceIn(0.20f, 0.98f),
         )
+        val shortsCol = arrayOf(shorts)
+        val stripeCol = arrayOf(sideStripe)
+        val legCols = arrayOf(skin, skinMid)
         for (side in listOf(-1f, 1f)) {
-            b.addTaperedTube(0.130f * side, 0.08f, 0.01f, 0.205f * side, 0.31f, -0.34f, 0.110f, 0.086f, 7, shorts)
-            b.addTaperedTube(0.192f * side, 0.17f, -0.08f, 0.236f * side, 0.29f, -0.29f, 0.028f, 0.024f, 5, sideStripe)
-            b.addFacetedEllipsoid(0.205f * side, 0.31f, -0.34f, 0.072f, 0.068f, 0.074f, 4, 7, skin, skinWarm)
-            b.addTaperedTube(0.205f * side, 0.31f, -0.34f, 0.130f * side, 0.05f, -0.76f, 0.064f, 0.046f, 7, skinWarm)
+            val thHip = floatArrayOf(0.126f * side, 0.042f, 0.02f)
+            val thHem = floatArrayOf(0.166f * side, 0.144f, -0.21f)
+            val thKnee = floatArrayOf(0.172f * side, 0.198f, -0.37f)
+            val thShin = floatArrayOf(0.130f * side, 0.020f, -0.72f)
+            b.addFacetedChain(arrayOf(thHip, thHem), floatArrayOf(0.090f, 0.074f), sides = 8, colors = shortsCol)
+            b.addFacetedChain(
+                arrayOf(
+                    floatArrayOf(0.178f * side, 0.084f, 0.01f),
+                    floatArrayOf(0.194f * side, 0.164f, -0.19f),
+                ),
+                floatArrayOf(0.019f, 0.016f),
+                sides = 5,
+                colors = stripeCol,
+            )
+            b.addFacetedChain(
+                arrayOf(thHem, thKnee, thShin),
+                floatArrayOf(0.070f, 0.059f, 0.042f),
+                sides = 8,
+                colors = legCols,
+            )
         }
         return b.build()
     }
 
     /**
      * UV-mapped sculpted 16-sided faceted hero rower torso bound to `textures/rower_torso_uv.png`
-     * (razor-sharp anti-aliased "CREW", smooth curved turquoise racerback yoke & flanks, ocean-teal
-     * center-back dome, flush dark-navy strap corners, and baked spine/waist ambient occlusion!).
+     * (razor-sharp unstretched "CREW", compact dark-navy shoulder strap triangles, vivid turquoise
+     * yoke & chevron wings, wide hexagonal ocean-teal center panel, cool slate-ice lower flank
+     * wedges, and seamless tall athletic neck).
      */
     fun buildRowerTorsoTextured(): TexturedMeshData {
-        val b = TexturedMeshBuilder(2048)
+        val b = TexturedMeshBuilder(2560)
         val stations = arrayOf(
-            floatArrayOf(0.000f, 0.198f, 0.144f,  0.028f),
-            floatArrayOf(0.115f, 0.175f, 0.124f,  0.014f),
-            floatArrayOf(0.210f, 0.155f, 0.110f,  0.003f),
-            floatArrayOf(0.320f, 0.188f, 0.120f, -0.002f),
-            floatArrayOf(0.430f, 0.228f, 0.126f, -0.008f),
-            floatArrayOf(0.510f, 0.242f, 0.120f, -0.010f),
-            floatArrayOf(0.570f, 0.172f, 0.095f, -0.010f),
-            floatArrayOf(0.610f, 0.100f, 0.078f, -0.012f),
-            floatArrayOf(0.648f, 0.072f, 0.068f, -0.013f),
-            floatArrayOf(0.688f, 0.066f, 0.065f, -0.014f),
+            floatArrayOf(0.000f, 0.200f, 0.148f,  0.024f),
+            floatArrayOf(0.085f, 0.194f, 0.138f,  0.016f),
+            floatArrayOf(0.155f, 0.156f, 0.112f,  0.008f),
+            floatArrayOf(0.232f, 0.146f, 0.104f,  0.002f),
+            floatArrayOf(0.340f, 0.180f, 0.116f, -0.003f),
+            floatArrayOf(0.458f, 0.218f, 0.122f, -0.008f),
+            floatArrayOf(0.556f, 0.222f, 0.114f, -0.010f),
+            floatArrayOf(0.608f, 0.158f, 0.092f, -0.010f),
+            floatArrayOf(0.642f, 0.088f, 0.072f, -0.011f),
+            floatArrayOf(0.684f, 0.058f, 0.062f, -0.012f),
+            floatArrayOf(0.745f, 0.058f, 0.062f, -0.013f),
         )
         val ringSides = 16
+        val maxY = 0.745f
         // Map u in [0..1] such that u=0.5 is dead-center back (+Z, angle = PI/2), left flank is u=0.25, right flank is u=0.75!
         fun pt(lvl: Int, k: Int): FloatArray {
             val st = stations[lvl]
@@ -257,11 +280,11 @@ object LowPolyMeshes {
             // angle = 3*PI/2 - u * 2*PI => at u=0.5, angle = PI/2 (+Z back); increasing u moves left (-X) -> right (+X)!
             val ang = (1.5 * PI - u * 2.0 * PI).toFloat()
             val ca = cos(ang); val sa = sin(ang)
-            val spine = if (sa > 0.72f && st[0] in 0.20f..0.52f) 0.93f else 1.0f
+            val spine = if (sa > 0.72f && st[0] in 0.18f..0.54f) 0.93f else 1.0f
             val px = ca * st[1]
             val py = st[0]
             val pz = st[3] + sa * st[2] * spine
-            val v = 1f - (st[0] / 0.690f).coerceIn(0f, 1f)
+            val v = 1f - (st[0] / maxY).coerceIn(0f, 1f)
             return floatArrayOf(px, py, pz, u, v)
         }
         for (lvl in 0 until stations.lastIndex) {
@@ -284,7 +307,7 @@ object LowPolyMeshes {
             val p0 = pt(0, k)
             val p1 = pt(0, k + 1)
             b.addFlatTriangle(
-                0f, 0f, 0.028f, 0.5f, 0.98f,
+                0f, 0f, 0.024f, 0.5f, 0.99f,
                 p1[0], p1[1], p1[2], p1[3], p1[4],
                 p0[0], p0[1], p0[2], p0[3], p0[4],
             )
@@ -292,63 +315,71 @@ object LowPolyMeshes {
         return b.build()
     }
 
-    /** Faceted taller adult head, subtle ears, dark hair nape & fuller two-tone baseball cap with rear cutout. */
+    /** Faceted athletic head, clean tapered nape hair, warm ears & sleek cap with slate crown, cyan temples & center arch cutout. */
     fun buildRowerHeadAndCap(capColor: ColorRgb): MeshData {
-        val b = MeshBuilder(1536)
-        val skin = ColorRgb(0.87f, 0.65f, 0.49f)
-        val skinWarm = ColorRgb(0.79f, 0.57f, 0.42f)
-        val skinShadow = ColorRgb(0.69f, 0.48f, 0.34f)
-        val hair = ColorRgb(0.21f, 0.13f, 0.09f)
+        val b = MeshBuilder(2048)
+        val skin = ColorRgb(0.83f, 0.58f, 0.42f)
+        val skinMid = ColorRgb(0.77f, 0.52f, 0.37f)
+        val skinWarm = ColorRgb(0.71f, 0.47f, 0.33f)
+        val hair = ColorRgb(0.19f, 0.12f, 0.08f)
         val capNavy = ColorRgb(
-            (capColor.r + 0.08f).coerceAtMost(0.95f),
-            (capColor.g + 0.14f).coerceAtMost(0.95f),
-            (capColor.b + 0.18f).coerceAtMost(0.95f),
+            (capColor.r + 0.05f).coerceAtMost(0.95f),
+            (capColor.g + 0.09f).coerceAtMost(0.95f),
+            (capColor.b + 0.115f).coerceAtMost(0.95f),
         )
         val capCrown = ColorRgb(
-            (capColor.r + 0.24f).coerceAtMost(0.96f),
-            (capColor.g + 0.36f).coerceAtMost(0.97f),
-            (capColor.b + 0.40f).coerceAtMost(1.0f),
+            (capColor.r + 0.15f).coerceAtMost(0.95f),
+            (capColor.g + 0.18f).coerceAtMost(0.95f),
+            (capColor.b + 0.185f).coerceAtMost(0.96f),
         )
-        val capStrap = shade(capColor, 0.85f)
-        val hx = 0f; val hy = 0.748f; val hz = -0.014f
-        b.addFacetedEllipsoid(hx, hy, hz, 0.092f, 0.120f, 0.104f, 6, 10, skin, skinWarm)
+        val capCyan = ColorRgb(0.14f, 0.57f, 0.69f)
+        val capStrap = ColorRgb(
+            (capColor.r + 0.07f).coerceAtMost(0.95f),
+            (capColor.g + 0.13f).coerceAtMost(0.95f),
+            (capColor.b + 0.175f).coerceAtMost(0.95f),
+        )
+        val hx = 0f; val hy = 0.766f; val hz = -0.013f
+        // Full lower skull overlaps neck top cleanly (zero neck seam gap!)
+        b.addFacetedEllipsoid(hx, hy, hz, 0.083f, 0.124f, 0.098f, 6, 12, skin, skinMid, phiMin = -0.68f)
         b.addFacetedEllipsoid(
-            hx, hy + 0.002f, hz + 0.005f,
-            0.094f, 0.116f, 0.105f,
-            4, 10, hair, hair,
-            phiMin = -0.38f, phiMax = 0.26f,
+            hx, hy + 0.002f, hz + 0.003f,
+            0.084f, 0.119f, 0.099f,
+            5, 12, hair, hair,
+            phiMin = -0.38f, phiMax = 0.28f,
         )
         b.addFacetedEllipsoid(
-            hx, hy + 0.016f, hz,
-            0.101f, 0.118f, 0.112f,
-            6, 10, capCrown, capNavy,
-            phiMin = 0.06f, phiMax = (0.5 * PI).toFloat(),
+            hx, hy + 0.018f, hz,
+            0.091f, 0.113f, 0.105f,
+            7, 14, capCrown, capNavy,
+            phiMin = 0.04f, phiMax = (0.5 * PI).toFloat(),
             colorFn = { phi, theta ->
-                val inBack = sin(theta) > 0.78f
+                val centerArch = sin(theta) > 0.82f && abs(cos(theta)) < 0.38f
+                val onSide = abs(cos(theta)) > 0.74f && sin(theta) > -0.35f
                 when {
-                    inBack && phi < 0.24f -> capStrap
-                    inBack && phi < 0.56f -> hair
-                    phi > 0.48f -> capCrown
+                    centerArch && phi < 0.24f -> capStrap
+                    centerArch && phi < 0.50f -> hair
+                    onSide && phi < 0.30f -> capCyan
+                    phi > 0.56f -> capCrown
                     else -> capNavy
                 }
             },
         )
         b.addQuad(
-            -0.084f, hy + 0.018f, hz - 0.098f,
-             0.084f, hy + 0.018f, hz - 0.098f,
-             0.060f, hy + 0.005f, hz - 0.186f,
-            -0.060f, hy + 0.005f, hz - 0.186f,
+            -0.078f, hy + 0.016f, hz - 0.094f,
+             0.078f, hy + 0.016f, hz - 0.094f,
+             0.056f, hy + 0.004f, hz - 0.178f,
+            -0.056f, hy + 0.004f, hz - 0.178f,
             capNavy,
         )
         b.addQuad(
-            -0.060f, hy + 0.005f, hz - 0.186f,
-             0.060f, hy + 0.005f, hz - 0.186f,
-             0.084f, hy + 0.018f, hz - 0.098f,
-            -0.084f, hy + 0.018f, hz - 0.098f,
+            -0.056f, hy + 0.004f, hz - 0.178f,
+             0.056f, hy + 0.004f, hz - 0.178f,
+             0.078f, hy + 0.016f, hz - 0.094f,
+            -0.078f, hy + 0.016f, hz - 0.094f,
             capStrap,
         )
         for (side in listOf(-1f, 1f)) {
-            b.addFacetedEllipsoid(0.091f * side, 0.732f, -0.010f, 0.015f, 0.026f, 0.018f, 3, 6, skinWarm, skinShadow)
+            b.addFacetedEllipsoid(0.082f * side, 0.744f, -0.007f, 0.014f, 0.025f, 0.016f, 4, 6, skinMid, skinWarm)
         }
         return b.build()
     }
