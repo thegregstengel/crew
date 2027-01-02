@@ -4,6 +4,12 @@ All notable changes to Crew will be documented in this file.
 
 ## [Unreleased]
 
+## [2027.01.02.2]
+
+- Real-tablet 300% zoom character polish pass:
+  - Upgraded `rower_torso_uv.png` to crisp `1024×1024` with `GL_TEXTURE_MAX_LEVEL = 1` in `TextureLoader` so `CREW` and all singlet seams stay razor-sharp on hardware GPUs.
+  - Sculpted athletic arm contour (rounded deltoid cap → insertion taper → tricep belly → crisp elbow → forearm), taller bold-faceted cap with clearer U-arch rear cutout & cyan temple bands, and prominent curved cyan outer shorts thigh stripes.
+
 ## [2027.01.02]
 
 - Dedicated hero rower character concept-art fidelity pass (300% zoom side-by-side matched):

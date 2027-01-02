@@ -233,10 +233,10 @@ object LowPolyMeshes {
             b.addFacetedChain(arrayOf(thHip, thHem), floatArrayOf(0.090f, 0.074f), sides = 8, colors = shortsCol)
             b.addFacetedChain(
                 arrayOf(
-                    floatArrayOf(0.178f * side, 0.084f, 0.01f),
-                    floatArrayOf(0.194f * side, 0.164f, -0.19f),
+                    floatArrayOf(0.168f * side, 0.095f, 0.025f),
+                    floatArrayOf(0.190f * side, 0.175f, -0.18f),
                 ),
-                floatArrayOf(0.019f, 0.016f),
+                floatArrayOf(0.023f, 0.019f),
                 sides = 5,
                 colors = stripeCol,
             )
@@ -259,17 +259,17 @@ object LowPolyMeshes {
     fun buildRowerTorsoTextured(): TexturedMeshData {
         val b = TexturedMeshBuilder(2560)
         val stations = arrayOf(
-            floatArrayOf(0.000f, 0.200f, 0.148f,  0.024f),
-            floatArrayOf(0.085f, 0.194f, 0.138f,  0.016f),
-            floatArrayOf(0.155f, 0.156f, 0.112f,  0.008f),
-            floatArrayOf(0.232f, 0.146f, 0.104f,  0.002f),
-            floatArrayOf(0.340f, 0.180f, 0.116f, -0.003f),
-            floatArrayOf(0.458f, 0.218f, 0.122f, -0.008f),
-            floatArrayOf(0.556f, 0.222f, 0.114f, -0.010f),
-            floatArrayOf(0.608f, 0.158f, 0.092f, -0.010f),
-            floatArrayOf(0.642f, 0.088f, 0.072f, -0.011f),
-            floatArrayOf(0.684f, 0.058f, 0.062f, -0.012f),
-            floatArrayOf(0.745f, 0.058f, 0.062f, -0.013f),
+            floatArrayOf(0.000f, 0.194f, 0.145f,  0.024f),
+            floatArrayOf(0.085f, 0.188f, 0.135f,  0.016f),
+            floatArrayOf(0.155f, 0.150f, 0.110f,  0.008f),
+            floatArrayOf(0.232f, 0.142f, 0.102f,  0.002f),
+            floatArrayOf(0.340f, 0.176f, 0.114f, -0.003f),
+            floatArrayOf(0.458f, 0.214f, 0.120f, -0.008f),
+            floatArrayOf(0.556f, 0.218f, 0.112f, -0.010f),
+            floatArrayOf(0.608f, 0.154f, 0.091f, -0.010f),
+            floatArrayOf(0.642f, 0.086f, 0.071f, -0.011f),
+            floatArrayOf(0.684f, 0.057f, 0.061f, -0.012f),
+            floatArrayOf(0.745f, 0.057f, 0.061f, -0.013f),
         )
         val ringSides = 16
         val maxY = 0.745f
@@ -338,48 +338,48 @@ object LowPolyMeshes {
             (capColor.g + 0.13f).coerceAtMost(0.95f),
             (capColor.b + 0.175f).coerceAtMost(0.95f),
         )
-        val hx = 0f; val hy = 0.766f; val hz = -0.013f
+        val hx = 0f; val hy = 0.768f; val hz = -0.013f
         // Full lower skull overlaps neck top cleanly (zero neck seam gap!)
-        b.addFacetedEllipsoid(hx, hy, hz, 0.083f, 0.124f, 0.098f, 6, 12, skin, skinMid, phiMin = -0.68f)
+        b.addFacetedEllipsoid(hx, hy, hz, 0.081f, 0.125f, 0.097f, 6, 12, skin, skinMid, phiMin = -0.68f)
         b.addFacetedEllipsoid(
             hx, hy + 0.002f, hz + 0.003f,
-            0.084f, 0.119f, 0.099f,
+            0.082f, 0.120f, 0.098f,
             5, 12, hair, hair,
             phiMin = -0.38f, phiMax = 0.28f,
         )
         b.addFacetedEllipsoid(
-            hx, hy + 0.018f, hz,
-            0.091f, 0.113f, 0.105f,
-            7, 14, capCrown, capNavy,
+            hx, hy + 0.020f, hz,
+            0.088f, 0.122f, 0.104f,
+            7, 12, capCrown, capNavy,
             phiMin = 0.04f, phiMax = (0.5 * PI).toFloat(),
             colorFn = { phi, theta ->
-                val centerArch = sin(theta) > 0.82f && abs(cos(theta)) < 0.38f
-                val onSide = abs(cos(theta)) > 0.74f && sin(theta) > -0.35f
+                val centerArch = sin(theta) > 0.80f && abs(cos(theta)) < 0.44f
+                val onSide = abs(cos(theta)) > 0.72f && sin(theta) > -0.35f
                 when {
-                    centerArch && phi < 0.24f -> capStrap
-                    centerArch && phi < 0.50f -> hair
-                    onSide && phi < 0.30f -> capCyan
-                    phi > 0.56f -> capCrown
+                    centerArch && phi < 0.23f -> capStrap
+                    centerArch && phi < 0.56f -> hair
+                    onSide && phi < 0.36f -> capCyan
+                    phi > 0.58f -> capCrown
                     else -> capNavy
                 }
             },
         )
         b.addQuad(
-            -0.078f, hy + 0.016f, hz - 0.094f,
-             0.078f, hy + 0.016f, hz - 0.094f,
-             0.056f, hy + 0.004f, hz - 0.178f,
-            -0.056f, hy + 0.004f, hz - 0.178f,
+            -0.076f, hy + 0.018f, hz - 0.094f,
+             0.076f, hy + 0.018f, hz - 0.094f,
+             0.054f, hy + 0.006f, hz - 0.178f,
+            -0.054f, hy + 0.006f, hz - 0.178f,
             capNavy,
         )
         b.addQuad(
-            -0.056f, hy + 0.004f, hz - 0.178f,
-             0.056f, hy + 0.004f, hz - 0.178f,
-             0.078f, hy + 0.016f, hz - 0.094f,
-            -0.078f, hy + 0.016f, hz - 0.094f,
+            -0.054f, hy + 0.006f, hz - 0.178f,
+             0.054f, hy + 0.006f, hz - 0.178f,
+             0.076f, hy + 0.018f, hz - 0.094f,
+            -0.076f, hy + 0.018f, hz - 0.094f,
             capStrap,
         )
         for (side in listOf(-1f, 1f)) {
-            b.addFacetedEllipsoid(0.082f * side, 0.744f, -0.007f, 0.014f, 0.025f, 0.016f, 4, 6, skinMid, skinWarm)
+            b.addFacetedEllipsoid(0.080f * side, 0.746f, -0.007f, 0.014f, 0.025f, 0.016f, 4, 6, skinMid, skinWarm)
         }
         return b.build()
     }

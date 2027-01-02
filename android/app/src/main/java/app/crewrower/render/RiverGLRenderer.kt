@@ -174,7 +174,7 @@ class RiverGLRenderer(
     private val armSkin = ColorRgb(0.83f, 0.58f, 0.42f)
     private val armSkinMid = ColorRgb(0.77f, 0.52f, 0.37f)
     private val armSkinWarm = ColorRgb(0.71f, 0.47f, 0.33f)
-    private val armRadii = floatArrayOf(0.056f, 0.072f, 0.074f, 0.064f, 0.052f, 0.044f, 0.036f)
+    private val armRadii = floatArrayOf(0.056f, 0.078f, 0.068f, 0.070f, 0.051f, 0.044f, 0.036f)
     private val armColors = arrayOf(armSkin, armSkin, armSkin, armSkinMid, armSkinMid, armSkinWarm)
     private val armPts = Array(7) { FloatArray(3) }
 
@@ -220,7 +220,7 @@ class RiverGLRenderer(
         waterFoamTex = TextureLoader.loadAssetTexture(context, "textures/water_foam.png", wrapRepeat = true)
         waterfallCascadeTex = TextureLoader.loadAssetTexture(context, "textures/waterfall_cascade.png", wrapRepeat = true)
         waterfallMistTex = TextureLoader.loadAssetTexture(context, "textures/waterfall_mist.png", wrapRepeat = false)
-        rowerTorsoTex = TextureLoader.loadAssetTexture(context, "textures/rower_torso_uv.png", wrapRepeat = false)
+        rowerTorsoTex = TextureLoader.loadAssetTexture(context, "textures/rower_torso_uv.png", wrapRepeat = false, maxMipLevel = 1)
 
         skyVbo = uploadSkyQuad()
         particles.initGpu()
@@ -664,26 +664,26 @@ class RiverGLRenderer(
             val handY = pinY + gy1
             val handZ = pinZ - gx1 * sSw
 
-            // Seamless 7-station rounded athletic arm: inner trap -> deltoid hi -> deltoid lo -> tricep -> oar-level elbow -> forearm -> hand!
-            val shInX = 0.145f * side
+            // Seamless 7-station sculpted athletic arm: inner trap -> deltoid cap -> insertion taper -> tricep belly -> elbow -> forearm -> hand!
+            val shInX = 0.138f * side
             val shInY = hipY + (0.556f * cosP - (-0.010f) * sinP)
             val shInZ = seatSlideZ + (0.556f * sinP + (-0.010f) * cosP)
 
-            val deltHiX = 0.214f * side
-            val deltHiY = hipY + (0.530f * cosP - (-0.014f) * sinP)
-            val deltHiZ = seatSlideZ + (0.530f * sinP + (-0.014f) * cosP)
+            val deltHiX = 0.210f * side
+            val deltHiY = hipY + (0.542f * cosP - (-0.012f) * sinP)
+            val deltHiZ = seatSlideZ + (0.542f * sinP + (-0.012f) * cosP)
 
-            val deltLoX = 0.278f * side
-            val deltLoY = hipY + (0.474f * cosP - (-0.028f) * sinP)
-            val deltLoZ = seatSlideZ + (0.474f * sinP + (-0.028f) * cosP)
+            val deltLoX = 0.272f * side
+            val deltLoY = hipY + (0.484f * cosP - (-0.024f) * sinP)
+            val deltLoZ = seatSlideZ + (0.484f * sinP + (-0.024f) * cosP)
 
-            val elbowX = deltLoX + side * (0.072f + smoothedHandle * 0.026f)
-            val elbowY = handY - 0.004f - smoothedHandle * 0.012f
-            val elbowZ = handZ + 0.075f + smoothedHandle * 0.045f
+            val elbowX = deltLoX + side * (0.064f + smoothedHandle * 0.026f)
+            val elbowY = handY - 0.012f - smoothedHandle * 0.012f
+            val elbowZ = handZ + 0.070f + smoothedHandle * 0.045f
 
-            val tricepX = (deltLoX + elbowX) * 0.5f + side * 0.014f
-            val tricepY = (deltLoY + elbowY) * 0.5f + 0.014f
-            val tricepZ = (deltLoZ + elbowZ) * 0.5f + 0.012f
+            val tricepX = (deltLoX + elbowX) * 0.5f + side * 0.012f
+            val tricepY = (deltLoY + elbowY) * 0.5f + 0.012f
+            val tricepZ = (deltLoZ + elbowZ) * 0.5f + 0.010f
 
             val foreX = elbowX * 0.48f + handX * 0.52f
             val foreY = elbowY * 0.48f + handY * 0.52f
