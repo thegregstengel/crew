@@ -199,13 +199,14 @@ object RiverWorldBuilder {
         if (ring == 0) return -1.2f
         val rNoise = ridgedNoise(distM, side, ring)
         val modulation = (0.58f + 0.92f * rNoise * roughness).coerceIn(0.38f, 2.15f)
+        // Gentle grassy/pine fjord terraces near waterline opening into towering snow-capped alpine peaks!
         return when (ring) {
-            1 -> 2.4f + 2.4f * modulation
-            2 -> 6.8f + bankHeight * 0.28f * modulation
-            3 -> bankHeight * 0.68f * modulation
-            4 -> bankHeight * 1.18f * modulation
-            5 -> bankHeight * 1.75f * modulation
-            else -> bankHeight * 2.45f * modulation
+            1 -> 1.1f + 1.6f * modulation
+            2 -> 4.0f + bankHeight * 0.22f * modulation
+            3 -> bankHeight * 0.62f * modulation
+            4 -> bankHeight * 1.15f * modulation
+            5 -> bankHeight * 1.72f * modulation
+            else -> bankHeight * 2.40f * modulation
         }
     }
 
@@ -240,16 +241,16 @@ object RiverWorldBuilder {
         val normH = (h / bankHeight.coerceAtLeast(12f)).coerceIn(0f, 2.4f)
         val darkCliff = ColorRgb(t.bankMid.r * 0.72f, t.bankMid.g * 0.70f, t.bankMid.b * 0.72f)
         val base = when {
-            // Craggy dark rocky shoreline & mossy fjord cliff base meeting the water
-            ring == 0 -> lerpColor(darkCliff, t.bankLow, if (slope > 0.55f) 0.18f else 0.52f)
-            // High snowfields & crisp faceted snow-capped alpine peaks framing upper sky!
-            normH > 0.84f -> t.snowCap
-            normH > 0.62f && slope < 0.92f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.62f) / 0.22f).coerceIn(0f, 1f))
-            // Steep dramatic faceted taupe/brown/slate fjord cliff faces!
-            slope > 0.44f && normH > 0.10f -> lerpColor(darkCliff, t.bankMid, ((normH - 0.10f) / 0.65f).coerceIn(0f, 1f))
-            // Rich alpine spruce-meadow benches between cliff faces
-            normH < 0.34f -> lerpColor(t.bankLow, t.bankMid, 0.24f)
-            normH < 0.68f -> lerpColor(t.bankMid, t.bankHigh, ((normH - 0.34f) / 0.34f).coerceIn(0f, 1f))
+            // Rocky shoreline & sunlit mossy grass terraces meeting the emerald fjord water
+            ring == 0 -> lerpColor(darkCliff, t.bankLow, if (slope > 0.65f) 0.35f else 0.72f)
+            // Crisp faceted gleaming snowfields & snow-capped alpine peaks framing the sky!
+            normH > 0.68f -> t.snowCap
+            normH > 0.48f && slope < 0.95f -> lerpColor(t.bankHigh, t.snowCap, ((normH - 0.48f) / 0.20f).coerceIn(0f, 1f))
+            // Steep dramatic faceted warm-taupe & slate fjord cliff faces!
+            slope > 0.48f && normH > 0.14f -> lerpColor(t.bankMid, t.bankHigh, ((normH - 0.14f) / 0.55f).coerceIn(0f, 1f))
+            // Rich sunlit alpine spruce-meadow benches between cliff faces
+            normH < 0.34f -> lerpColor(t.bankLow, t.bankMid, 0.20f)
+            normH < 0.60f -> lerpColor(t.bankMid, t.bankHigh, ((normH - 0.34f) / 0.26f).coerceIn(0f, 1f))
             else -> t.bankHigh
         }
         val ao = if (ring == 0) 0.84f else 1.0f
@@ -275,7 +276,7 @@ object RiverWorldBuilder {
         lantern: MeshData,
     ) {
         val rng = Random(pack.id.hashCode() * 31 + chunkIdx * 997)
-        val treeCount = (92 * pack.scenery.treeDensity).toInt().coerceIn(0, 128)
+        val treeCount = (70 * pack.scenery.treeDensity).toInt().coerceIn(0, 92)
         for (i in 0 until treeCount) {
             val d = startM + rng.nextFloat() * (endM - startM)
             if (d < -10f) continue

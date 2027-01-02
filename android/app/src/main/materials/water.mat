@@ -67,14 +67,16 @@ fragment {
             }
         }
 
-        // Crisp dual-layer fjord wind ripples (fast mobile ALU, rich emerald-turquoise crests/troughs!)
-        float2 uv1 = wp.xz * float2(0.095, 0.125) + float2(materialParams.uTime * 0.016, materialParams.uTime * materialParams.uFlowSpeed * 0.072);
-        float2 uv2 = wp.xz * float2(-0.155, 0.175) + float2(-materialParams.uTime * 0.020, materialParams.uTime * materialParams.uFlowSpeed * 0.048);
+        // Fine silky horizontally-stretched fjord ripples (smooth liquid shimmer, ZERO chunky camo spots!)
+        float distFade = 1.0 - smoothstep(25.0, 140.0, length(rel));
+        float2 uv1 = wp.xz * float2(0.24, 0.78) + float2(materialParams.uTime * 0.014, materialParams.uTime * materialParams.uFlowSpeed * 0.075);
+        float2 uv2 = wp.xz * float2(-0.38, 1.08) + float2(-materialParams.uTime * 0.018, materialParams.uTime * materialParams.uFlowSpeed * 0.048);
         float3 tap1 = texture(materialParams_normalTex, uv1).rgb;
         float3 tap2 = texture(materialParams_normalTex, uv2).rgb;
-        float2 nxy = (tap1.rg * 2.0 - 1.0) * 0.58 + (tap2.rg * 2.0 - 1.0) * 0.44;
+        float2 nxy = (tap1.rg * 2.0 - 1.0) * 0.56 + (tap2.rg * 2.0 - 1.0) * 0.44;
         float hC = tap1.b * 0.58 + tap2.b * 0.42;
-        material.normal = normalize(float3(nxy * 0.36, 1.0));
+        float bumpScale = mix(0.045, 0.125, distFade);
+        material.normal = normalize(float3(nxy * bumpScale, 1.0));
 
         prepareMaterial(material);
 
@@ -83,36 +85,36 @@ fragment {
         float shore = clamp(shoreRapids.x, 0.0, 1.0);
         float rapids = clamp(shoreRapids.y, 0.0, 1.0);
 
-        // Deep emerald-turquoise glacial fjord body + dark pine/cliff bank reflection band!
-        float3 troughCol = vc.rgb * float3(0.45, 0.78, 0.80);
-        float3 crestCol = vc.rgb * float3(0.92, 1.28, 1.22) + float3(0.008, 0.045, 0.042);
-        float3 bodyCol = mix(troughCol, crestCol, smoothstep(0.28, 0.78, hC));
-        float bankBand = smoothstep(0.32, 0.94, shore);
-        float3 bankDark = float3(0.014, 0.058, 0.062);
-        float3 baseCol = mix(bodyCol, bankDark, bankBand * 0.72);
+        // Silky deep emerald-turquoise glacial fjord body + dark alpine pine/cliff shore mirror band!
+        float3 troughCol = vc.rgb * float3(0.76, 0.90, 0.92);
+        float3 crestCol = vc.rgb * float3(1.06, 1.16, 1.14) + float3(0.006, 0.022, 0.024);
+        float3 bodyCol = mix(troughCol, crestCol, smoothstep(0.24, 0.78, hC));
+        float bankBand = smoothstep(0.26, 0.92, shore);
+        float3 bankDark = float3(0.024, 0.088, 0.084);
+        float3 baseCol = mix(bodyCol, bankDark, bankBand * 0.70);
 
         // Fast smoothstep lacy V-wake, bow spray, oar-blade splash rings & shoreline surf foam!
-        float foamA = texture(materialParams_foamTex, wp.xz * 0.22 + float2(0.0, materialParams.uTime * 0.12)).r;
-        float lace = smoothstep(0.24, 0.74, foamA);
+        float foamA = texture(materialParams_foamTex, wp.xz * 0.24 + float2(0.0, materialParams.uTime * 0.12)).r;
+        float lace = smoothstep(0.26, 0.74, foamA);
 
         float behind = -along;
         float vCone = abs(side - max(0.0, behind + 4.4) * 0.21);
-        float vWake = smoothstep(0.58, 0.05, vCone) * smoothstep(-4.8, -0.8, behind) * smoothstep(20.0, 0.5, behind) * lace;
-        float bowEdge = smoothstep(0.34, 0.03, abs(side - 0.34)) * smoothstep(0.8, 4.8, along) * smoothstep(5.4, 4.6, along) * (0.50 + 0.50 * lace) * 0.65;
+        float vWake = smoothstep(0.56, 0.05, vCone) * smoothstep(-4.8, -0.8, behind) * smoothstep(20.0, 0.5, behind) * lace;
+        float bowEdge = smoothstep(0.32, 0.03, abs(side - 0.34)) * smoothstep(0.8, 4.8, along) * smoothstep(5.4, 4.6, along) * (0.50 + 0.50 * lace) * 0.65;
         float oarDist = length(float2((side - 1.82) * 0.80, (along - 0.08) * 1.05));
-        float oarSplash = smoothstep(0.98, 0.14, oarDist) * (0.45 + 0.55 * lace);
-        float shoreFoam = smoothstep(0.86, 0.99, shore + (foamA - 0.5) * 0.08) * 0.52;
+        float oarSplash = smoothstep(0.96, 0.14, oarDist) * (0.45 + 0.55 * lace);
+        float shoreFoam = smoothstep(0.88, 0.99, shore + (foamA - 0.5) * 0.08) * 0.48;
         float rapidsFoam = rapids * smoothstep(0.30, 0.75, lace) * 0.72;
 
         float wakeScale = clamp(0.45 + materialParams.uWakeStrength * 0.85, 0.45, 1.35);
         float foam = clamp((vWake * 0.95 + bowEdge + oarSplash * 0.95) * wakeScale + shoreFoam + rapidsFoam, 0.0, 0.92);
 
         material.baseColor = float4(mix(baseCol, materialParams.uFoamColor, foam), 1.0);
-        // Subtle glacial subsurface turquoise glow in sunlit center water (zero grey/silver washout!)
-        float3 sssGlow = float3(0.008, 0.052, 0.058) * (1.0 - bankBand * 0.82) * (1.0 - foam) * (0.65 + 0.35 * hC);
+        // Subtle glacial subsurface emerald-turquoise glow down center river (matches regatta-cockpit.jpg!)
+        float3 sssGlow = float3(0.010, 0.048, 0.054) * (1.0 - bankBand * 0.80) * (1.0 - foam) * (0.85 + 0.15 * hC);
         material.emissive = float4(sssGlow, 0.0);
-        material.roughness = mix(0.28, 0.86, foam);
+        material.roughness = mix(0.20, 0.86, foam);
         material.metallic = 0.0;
-        material.reflectance = mix(0.26, 0.14, foam);
+        material.reflectance = mix(0.22, 0.12, foam);
     }
 }

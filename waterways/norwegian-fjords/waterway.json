@@ -10,34 +10,34 @@
   "lengthMeters": 3000,
   "description": "Cut through vivid emerald-turquoise fjord waters flanked by snow-capped peaks, dense pine ridges, and cascading twin waterfalls.",
   "sky": {
-    "zenith": "#85B8D8",
-    "horizon": "#E4F2F8",
-    "fog": "#D8ECF5",
-    "sun": "#FFFDF5",
-    "fogDensity": 0.0036
+    "zenith": "#79B2D9",
+    "horizon": "#E8F4FA",
+    "fog": "#DDF0F8",
+    "sun": "#FFFDF4",
+    "fogDensity": 0.0030
   },
   "water": {
-    "shallow": "#1A858E",
-    "deep": "#0E5260",
-    "foam": "#F2FBFF",
+    "shallow": "#1D8F96",
+    "deep": "#0F646E",
+    "foam": "#F4FCFF",
     "flowSpeed": 1.15,
-    "waveHeight": 0.11
+    "waveHeight": 0.08
   },
   "terrain": {
-    "bankLow": "#4B6439",
-    "bankMid": "#6F5E50",
-    "bankHigh": "#5B6774",
-    "snowCap": "#F3F8FC",
-    "roughness": 1.55
+    "bankLow": "#6B8B4D",
+    "bankMid": "#9A8B7A",
+    "bankHigh": "#7E90A1",
+    "snowCap": "#F6FAFE",
+    "roughness": 1.48
   },
   "waypoints": [
-    { "distanceM": 0,    "x": 0.0,   "width": 36.0, "bankHeight": 28.0 },
-    { "distanceM": 400,  "x": 14.0,  "width": 34.0, "bankHeight": 34.0 },
-    { "distanceM": 850,  "x": -18.0, "width": 30.0, "bankHeight": 40.0 },
-    { "distanceM": 1300, "x": -6.0,  "width": 24.0, "bankHeight": 48.0 },
-    { "distanceM": 1800, "x": 22.0,  "width": 32.0, "bankHeight": 54.0 },
-    { "distanceM": 2350, "x": 6.0,   "width": 36.0, "bankHeight": 42.0 },
-    { "distanceM": 3000, "x": -10.0, "width": 44.0, "bankHeight": 32.0 }
+    { "distanceM": 0,    "x": 0.0,   "width": 52.0, "bankHeight": 32.0 },
+    { "distanceM": 400,  "x": 16.0,  "width": 48.0, "bankHeight": 38.0 },
+    { "distanceM": 850,  "x": -18.0, "width": 42.0, "bankHeight": 44.0 },
+    { "distanceM": 1300, "x": -6.0,  "width": 32.0, "bankHeight": 50.0 },
+    { "distanceM": 1800, "x": 22.0,  "width": 42.0, "bankHeight": 56.0 },
+    { "distanceM": 2350, "x": 6.0,   "width": 46.0, "bankHeight": 44.0 },
+    { "distanceM": 3000, "x": -10.0, "width": 54.0, "bankHeight": 34.0 }
   ],
   "zones": [
     { "startM": 0,    "endM": 750,  "type": "calm",     "label": "CALM",     "dragDelta": 0 },
@@ -47,18 +47,18 @@
     { "startM": 2400, "endM": 3000, "type": "tailwind", "label": "TAILWIND", "dragDelta": -10 }
   ],
   "landmarks": [
-    { "name": "Twin Falls",       "distanceM": 135,  "side": 1,  "lateralOffset": 1.5,  "type": "waterfall",     "scale": 1.95, "yawDeg": -32, "color": "#DCF4FF", "announce": true },
+    { "name": "Twin Falls",       "distanceM": 148,  "side": 1,  "lateralOffset": 1.0,  "type": "waterfall",     "scale": 2.25, "yawDeg": -38, "color": "#E2F6FF", "announce": true },
     { "name": "Harbor Jetty",     "distanceM": 380,  "side": -1, "lateralOffset": 2.0,  "type": "dock",          "scale": 1.25, "yawDeg": 15,  "color": "#8C6239", "announce": true },
     { "name": "Nordic Lookout",   "distanceM": 920,  "side": -1, "lateralOffset": 14.0, "type": "castle_tower",  "scale": 1.5,  "yawDeg": 30,  "color": "#8D99A6", "announce": true },
     { "name": "Glacial Narrows",  "distanceM": 1450, "side": 1,  "lateralOffset": 8.0,  "type": "boulder",       "scale": 2.2,  "yawDeg": 45,  "color": "#64748B", "announce": true },
-    { "name": "Upper Twin Falls", "distanceM": 1820, "side": 1,  "lateralOffset": 4.0,  "type": "waterfall",     "scale": 1.9,  "yawDeg": -48, "color": "#DCF4FF", "announce": true },
+    { "name": "Upper Twin Falls", "distanceM": 1820, "side": 1,  "lateralOffset": 4.0,  "type": "waterfall",     "scale": 2.0,  "yawDeg": -48, "color": "#E2F6FF", "announce": true },
     { "name": "Eagle Summit",     "distanceM": 2380, "side": -1, "lateralOffset": 26.0, "type": "mountain_peak", "scale": 2.4,  "yawDeg": 20,  "color": "#7B8C9D", "announce": true },
     { "name": "Fjord Finish",     "distanceM": 2980, "side": 0,  "lateralOffset": 0.0,  "type": "buoy",          "scale": 1.4,  "yawDeg": 0,   "color": "#22D3EE", "announce": true }
   ],
   "scenery": {
-    "treeDensity": 1.35,
+    "treeDensity": 1.05,
     "treeStyle": "pine",
-    "rockDensity": 1.15,
+    "rockDensity": 1.0,
     "lanternSpacingM": 0
   }
 }

@@ -125,11 +125,11 @@ object FilamentMaterials {
                             g = hG + (zG - hG) * t
                             b = hB + (zB - hB) * t
                             if (isIbl) {
-                                // Deep alpine cliff/pine silhouette reflection near horizon so grazing water is rich emerald-teal!
-                                val cliffBand = exp(-dy * 4.2f)
-                                r = r * (1f - cliffBand * 0.62f) + 0.08f * cliffBand
-                                g = g * (1f - cliffBand * 0.44f) + 0.24f * cliffBand
-                                b = b * (1f - cliffBand * 0.40f) + 0.26f * cliffBand
+                                // Silky deep emerald-alpine reflection map (scaled down so bright diffuse SH doesn't wash out water!)
+                                val cliffBand = exp(-dy * 3.8f)
+                                r = (r * (1f - cliffBand * 0.68f) + 0.06f * cliffBand) * 0.56f
+                                g = (g * (1f - cliffBand * 0.48f) + 0.22f * cliffBand) * 0.64f
+                                b = (b * (1f - cliffBand * 0.44f) + 0.25f * cliffBand) * 0.66f
                             } else {
                                 val mist = exp(-dy * 5.8f) * 0.36f
                                 r += (0.96f - r) * mist
@@ -137,13 +137,13 @@ object FilamentMaterials {
                                 b += (1.00f - b) * mist
                             }
                             val sDot = max(0f, dx * sunX + dy * sunY + dz * sunZ)
-                            val sunGlow = sDot.pow(8f) * (if (isIbl) 0.28f else 0.38f)
+                            val sunGlow = sDot.pow(8f) * (if (isIbl) 0.16f else 0.38f)
                             r = (r + sunGlow * pack.sky.sun.r).coerceAtMost(1f)
                             g = (g + sunGlow * pack.sky.sun.g).coerceAtMost(1f)
                             b = (b + sunGlow * pack.sky.sun.b).coerceAtMost(1f)
                         } else {
                             val t = (-dy).pow(0.50f)
-                            val baseH = if (isIbl) 0.42f else 1.0f
+                            val baseH = if (isIbl) 0.28f else 1.0f
                             r = hR * baseH + (wR - hR * baseH) * t
                             g = hG * baseH + (wG - hG * baseH) * t
                             b = hB * baseH + (wB - hB * baseH) * t
@@ -170,12 +170,12 @@ object FilamentMaterials {
         val skyTex = buildCubemap(isIbl = false)
         val iblTex = buildCubemap(isIbl = true)
 
-        // Balanced 3-band alpine skylight spherical harmonics (cool glacial shadows, crisp sunlit contrast!)
+        // Bright sunny Nordic alpine skylight spherical harmonics (luminous sunlit shadows, zero pitch-black banks!)
         val sh = floatArrayOf(
-            0.54f, 0.64f, 0.74f,
-            0.18f, 0.24f, 0.32f,
-            -0.04f, -0.04f, -0.05f,
-            -0.12f, -0.10f, -0.08f,
+            0.78f, 0.86f, 0.96f,
+            0.22f, 0.28f, 0.36f,
+            -0.02f, -0.02f, -0.03f,
+            -0.08f, -0.06f, -0.05f,
             0.00f, 0.00f, 0.00f,
             0.02f, 0.02f, 0.03f,
             0.03f, 0.04f, 0.05f,
@@ -186,12 +186,12 @@ object FilamentMaterials {
         val indirectLight = IndirectLight.Builder()
             .irradiance(3, sh)
             .reflections(iblTex)
-            .intensity(14_500f)
+            .intensity(32_000f)
             .build(engine)
 
         val skybox = Skybox.Builder()
             .environment(skyTex)
-            .intensity(25_000f)
+            .intensity(26_000f)
             .build(engine)
 
         return AlpineEnvironment(skyTex, iblTex, skybox, indirectLight)

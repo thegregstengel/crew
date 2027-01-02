@@ -246,14 +246,14 @@ class FilamentRiverView(
         scn.skybox = alpineEnv.skybox
         scn.indirectLight = alpineEnv.indirectLight
 
-        // 2. Primary directional sunlight shining FROM upper-left-rear -> TOWARD (+X, -Y, -Z)!
-        // Warmly illuminates rower's left shoulder, casts crisp shadows inside white cockpit & lights right fjord cliffs/falls!
+        // 2. High sunlit Nordic sun shining FROM upper-left-rear -> TOWARD (+X, -Y, -Z)!
+        // Illuminates BOTH grassy left terraces & right granite cliffs/Twin Falls + casts crisp rower cockpit shadow!
         sunEntity = EntityManager.get().create()
-        val lx = 0.62f; val ly = -0.64f; val lz = -0.45f
+        val lx = 0.44f; val ly = -0.78f; val lz = -0.44f
         val lLen = sqrt(lx * lx + ly * ly + lz * lz)
         LightManager.Builder(LightManager.Type.SUN)
             .color(pack.sky.sun.r, pack.sky.sun.g, pack.sky.sun.b)
-            .intensity(98_000f)
+            .intensity(86_000f)
             .direction(lx / lLen, ly / lLen, lz / lLen)
             .castShadows(true)
             .shadowOptions(
@@ -546,7 +546,7 @@ class FilamentRiverView(
 
         // Toggle active river chunks cleanly
         val minVisible = distM - 35f
-        val maxVisible = distM + 290f
+        val maxVisible = distM + 265f
         for (ch in chunks) {
             ch.setVisible(scn, ch.endM >= minVisible && ch.startM <= maxVisible)
         }
